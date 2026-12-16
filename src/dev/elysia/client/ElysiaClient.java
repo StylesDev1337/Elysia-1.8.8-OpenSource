@@ -108,8 +108,6 @@ public final class ElysiaClient {
                 + commandManager.all().size() + " commands.");
 
         Display.setTitle("Elysia" + getTitle());
-
-        Notifications.INSTANCE.sendSuccess("Ready", "Success to init client.", 6000);
     }
 
     /**
@@ -153,6 +151,6 @@ public final class ElysiaClient {
     /** 随机获取标题
      *  */
     private String getTitle() {
-        return " git - "
+        return " Repo github.com/StylesDev1337/Elysia-1.8.8-OpenSource/";
     }
 }
