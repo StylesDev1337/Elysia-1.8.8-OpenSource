@@ -16,3 +16,9 @@
 /librarins/1.8.8.jar
 /librarins/lombok.jar
 /librarins/data[0-9]*.jar
+
+# 备份/临时杂项
+*.bak
+*.orig
+*.rej
+*~
