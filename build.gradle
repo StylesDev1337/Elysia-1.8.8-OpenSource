@@ -1,0 +1,89 @@
+plugins {
+    id 'java'
+}
+
+group = 'dev.elysia'
+version = '0.0.1'
+
+// 与 IntelliJ (misc.xml languageLevel=JDK_1_8) 一致：产物必须是 Java 8 字节码
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+// 项目布局：src 是源码根（含 net/minecraft 全量 MCP 反编译源），resources 是资源根
+sourceSets {
+    main {
+        java.srcDirs = ['src']
+        resources.srcDirs = ['resources']
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// librarins/ 就是 IntelliJ 里那个同名目录型 library（非递归收集所有 jar）。
+// 排除项：
+//   data0~9.jar —— BLC 遗留资源包（blc/、webviews/ 等，共 431MB），代码里没有任何引用；
+//   1.8.8.jar   —— 原版混淆客户端，源码已全量反编译用不到，且带 Mojang 签名（合进 fat jar 会验签失败）；
+//   lombok.jar  —— 旧版 1.18.20 无法在 JDK 21 的 javac 上做注解处理，改用 Maven 上的新版。
+def excludedJars = { File f ->
+    f.name ==~ /data\d+\.jar/ || f.name == '1.8.8.jar' || f.name == 'lombok.jar'
+}
+// 按文件名排序，与 IntelliJ jarDirectory 的字典序一致，打包结果可复现
+def libJars = fileTree(dir: 'librarins', include: '*.jar')
+        .files.toList()
+        .findAll { !excludedJars(it) }
+        .sort { it.name }
+
+dependencies {
+    implementation files(libJars)
+
+    // 注解处理：@Getter / @Setter（KillAura、C03PacketPlayer、Minecraft 等在用）
+    compileOnly 'org.projectlombok:lombok:1.18.36'
+    annotationProcessor 'org.projectlombok:lombok:1.18.36'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // 源码里有中文注释，Windows 默认 GBK 读 UTF-8 会直接编译失败
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-nowarn'
+}
+
+// ---------------------------------------------------------------------------
+// 打包：默认 jar 任务直接打成 fat jar（依赖全部合并进来）。
+// 旧的 IntelliJ artifact (elysia.jar) 只打 module output，所以缺 nvg/lwjgl3 依赖。
+// ---------------------------------------------------------------------------
+jar {
+    archiveFileName = 'elysia.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    manifest {
+        attributes 'Main-Class': 'Start'
+    }
+
+    // 依赖展开合并；重复条目保留第一份（sourceSets.main.output 在前），
+    // 例如 src 里自己改过的 org/lwjgl/opengl/GL 会覆盖 lwjgl jar 里的原版
+    from({ libJars.collect { it.isDirectory() ? it : zipTree(it) } }) {
+        exclude 'META-INF/MANIFEST.MF'
+        // 合并后的 jar 不再匹配原签名，签名文件必须去掉
+        exclude 'META-INF/*.SF'
+        exclude 'META-INF/*.RSA'
+        exclude 'META-INF/*.DSA'
+        exclude 'META-INF/*.EC'
+        exclude '**/module-info.class'
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 运行：等同 IntelliJ 的 "Go!" 配置 —— 工作目录 jars/，LWJGL2 natives 走 versions/1.8.8
+// ---------------------------------------------------------------------------
+tasks.register('run', JavaExec) {
+    group = 'application'
+    description = 'Launch the game from jars/ (same as the IntelliJ Go! config).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'Start'
+    workingDir = file('jars')
+    jvmArgs '-Djava.library.path=versions/1.8.8/1.8.8-natives'
+}

@@ -1,0 +1,18 @@
+# 默认忽略仓库根目录下的一切，只通过白名单放行项目源码与构建必需文件
+/*
+!/.gitignore
+!/LICENSE
+!/build.gradle
+!/settings.gradle
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/gradle/
+!/src/
+!/resources/
+!/librarins/
+
+# 构建脚本已明确排除的巨型/无用 jar，不进仓库
+/librarins/1.8.8.jar
+/librarins/lombok.jar
+/librarins/data[0-9]*.jar
