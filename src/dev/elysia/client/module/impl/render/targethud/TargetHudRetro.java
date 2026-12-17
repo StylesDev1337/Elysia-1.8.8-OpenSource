@@ -40,25 +40,24 @@ public final class TargetHudRetro extends TargetHudStyle {
                 ? 0xC8FFFFFF
                 : new Color(255, 255, 255, 140 + (int) (60f * highlightAnim.get())).getRGB();
 
-        // 右侧未着色底 + 左侧着色条（两个 scissor 区域分别画两层）
+        // 毛玻璃底 + 血量填充高亮（两个 scissor 区域分别画两层）
+        blurBackground(x, cy, w, H, 9f, 0x99181818);
+
         RenderUtil.enableScissor(x + barW, cy, w - barW, H);
-        drawLayer(x, cy, w, midY, th, name, health, 0xBF181818, -1);
+        RenderUtil.drawRoundedRect(x, cy, w, H, 9f, 0x99181818);
+        TargetHudUtil.text(name, x + 60f, cy + midY, -1, 18f, TargetHudUtil.SEMIBOLD);
+        TargetHudUtil.text(health, x + 60f, cy + midY + th / 2f + 7.5f, -1, 14f, TargetHudUtil.MONO);
         RenderUtil.disableScissor();
 
         RenderUtil.enableScissor(x, cy, barW, H);
-        drawLayer(x, cy, w, midY, th, name, health, overlay, 0xFF000000);
+        RenderUtil.drawRoundedRect(x, cy, w, H, 9f, overlay);
+        TargetHudUtil.text(name, x + 60f, cy + midY, 0xFF000000, 18f, TargetHudUtil.SEMIBOLD);
+        TargetHudUtil.text(health, x + 60f, cy + midY + th / 2f + 7.5f, 0xFF000000, 14f, TargetHudUtil.MONO);
         RenderUtil.disableScissor();
 
         // 头像（Southside 是 40x40 带边框全身像，此处用头像替代）
         TargetHudUtil.drawFace(player, x + 12f, cy + 12f, 40f);
 
         updateHealth();
-    }
-
-    private void drawLayer(float x, float cy, float w, float midY, float th,
-                           String name, String health, int bg, int fg) {
-        RenderUtil.drawRoundedRect(x, cy, w, H, 9f, bg);
-        TargetHudUtil.text(name, x + 60f, cy + midY, fg, 18f, TargetHudUtil.SEMIBOLD);
-        TargetHudUtil.text(health, x + 60f, cy + midY + th / 2f + 7.5f, fg, 14f, TargetHudUtil.MONO);
     }
 }

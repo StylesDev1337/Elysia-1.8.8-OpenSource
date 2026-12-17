@@ -94,7 +94,14 @@ public class ModCard extends BasicElement {
                 0.62f);
         nanoVGHelper.drawRoundedRectVaried(vg, x, y + 87, width, 32, toggleColor, 0f, 0f, 12f, 12f);
 
-        nanoVGHelper.drawLine(vg, x, y + 86, x + width, y + 86, 2, Colors.GRAY_300);
+        // 现代描边：整卡细描边，hover 时染上强调色
+        nanoVGHelper.drawHollowRoundRect(vg, x, y, width, height,
+                isHoveredMain ? OneConfigGui.ACCENT_DIM : OneConfigGui.STROKE, 12f, 1f);
+        nanoVGHelper.drawLine(vg, x, y + 86, x + width, y + 86, 2, OneConfigGui.STROKE);
+        if (active && !disabled) {
+            // 激活模块：左侧强调色竖条
+            nanoVGHelper.drawRoundedRect(vg, x + 2, y + 12, 3f, 63f, OneConfigGui.ACCENT, 2f);
+        }
 
         drawIcon(nanoVGHelper, vg, x, y, cleanName);
 
@@ -153,12 +160,20 @@ public class ModCard extends BasicElement {
     protected void drawIcon(NanoVGHelper nanoVGHelper, long vg, float x, float y, String cleanName) {
         int width = modData.iconWidth == -1 ? 56 : modData.iconWidth;
         int height = modData.iconHeight == -1 ? width : modData.iconHeight;
+        float cx = x + 122f;
+        float cy = y + 43f;
 
         if (modData.modIcon != null) {
+            // 图标底衬：柔和的深色圆角板 + 细描边，让图标更有层次
+            float plate = Math.max(width, height) + 16f;
+            nanoVGHelper.drawRoundedRect(vg, cx - plate / 2f, cy - plate / 2f, plate, plate,
+                    0x3310161C, 16f);
+            nanoVGHelper.drawHollowRoundRect(vg, cx - plate / 2f, cy - plate / 2f, plate, plate,
+                    active ? OneConfigGui.ACCENT_DIM : OneConfigGui.STROKE, 16f, 1f);
             if (modData.modIcon.toLowerCase().endsWith(".svg")) {
-                nanoVGHelper.drawSvg(vg, modData.modIcon, x + 122 - (width / 2f), y + 43 - (height / 2f), width, height);
+                nanoVGHelper.drawSvg(vg, modData.modIcon, cx - width / 2f, cy - height / 2f, width, height);
             } else {
-                nanoVGHelper.drawRoundImage(vg, modData.modIcon, x + 122 - (width / 2f), y + 43 - (height / 2f), width, height, 12f);
+                nanoVGHelper.drawRoundImage(vg, modData.modIcon, cx - width / 2f, cy - height / 2f, width, height, 12f);
             }
         } else {
             nanoVGHelper.drawText(vg, cleanName,

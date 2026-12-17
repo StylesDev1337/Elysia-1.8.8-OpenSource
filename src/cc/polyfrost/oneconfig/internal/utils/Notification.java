@@ -13,6 +13,8 @@ import cc.polyfrost.oneconfig.utils.MathUtils;
 import cc.polyfrost.oneconfig.utils.Notifications;
 import cc.polyfrost.oneconfig.utils.color.ColorPalette;
 import cc.polyfrost.oneconfig.utils.color.ColorUtils;
+import dev.elysia.client.nvg.render.BlurRenderer;
+import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.SmoothFloat;
 import org.jetbrains.annotations.Nullable;
 
@@ -79,21 +81,18 @@ public final class Notification {
     // ============================================================
 
     public float draw(final long vg, float y, float scale, float deltaTime) {
-        if (Notifications.INSTANCE.style == NotificationStyle.NAVEN) {
-            return drawNaven(vg, y, scale, deltaTime);
-        }
+//        if (Notifications.INSTANCE.style == NotificationStyle.NAVEN) {
+//            return drawNaven(vg, y, scale, deltaTime);
+//        }
         return drawDefault(vg, y, scale, deltaTime);
     }
-
-    // ============================================================
-    //  默认样式（原逻辑不动）
-    // ============================================================
 
     private float drawDefault(final long vg, float y, float scale, float deltaTime) {
         NanoVGHelper renderer = NanoVGHelper.INSTANCE;
 
         renderer.scale(vg, scale, scale);
         inputHandler.scale(scale, scale);
+
         float x = (UResolution.getWindowWidth() / scale - animation.get(hovered ? 0 : deltaTime));
         float textX = icon == null ? x + 16 : x + 64;
         float textMaxLength = icon == null ? 268 : 220;
@@ -115,7 +114,10 @@ public final class Notification {
         int progressColor = customProgress != 0 ? customProgress : Colors.PRIMARY_500;
         int trackColor = customProgress != 0 ? ColorUtils.shade(customProgress, 0.5f) : Colors.PRIMARY_800;
 
-        renderer.drawRoundedRect(vg, x, y, 314f, height, bgColor, 8f);
+        // ★ 50% alpha 背景（blur 已由 Notifications 在 setupAndDraw 前预糊）
+        int bg50 = ColorUtils.setAlpha(bgColor, 128);
+        renderer.drawRoundedRect(vg, x, y, 314f, height, bg50, 8f);
+
         if (icon != null)
             icon.draw(vg, x + 16f, y + (height - (progressBar == null ? 0f : 5f)) / 2f - 16f,
                     32f, 32f, titleColor, scale);
@@ -141,6 +143,22 @@ public final class Notification {
         }
         renderer.resetTransform(vg);
         return height;
+    }
+
+    /**
+     * 供 Notifications 在 setupAndDraw 之前预糊用：返回 {x, y, w, h}（逻辑坐标，未乘 scale）。
+     * messageHeight 用估算（没有 vg 句柄调 getWrappedStringHeight），和 drawDefault 里真实 height 可能有几像素差，
+     * 但 blur 是背景层，稍微大一点/小一点不影响观感。
+     */
+    public float[] getBlurBounds(float y, float scale, float deltaTime) {
+        float x = (UResolution.getWindowWidth() / scale - animation.get(hovered ? 0 : deltaTime));
+        float textMaxLength = icon == null ? 268 : 220;
+        // 估算 message 换行高度：字符数 / 每行容量 * 12
+        int perLine = Math.max(1, (int) (textMaxLength / 6f));
+        int lines = Math.max(1, (message.length() + perLine - 1) / perLine);
+        float messageHeight = lines * 12f;
+        float height = getHeight(messageHeight);
+        return new float[]{x, y - height, 314f, height};
     }
 
     // ============================================================

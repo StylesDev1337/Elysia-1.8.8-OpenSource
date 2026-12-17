@@ -69,8 +69,8 @@ public class GuiMultiplayer extends GuiScreen implements GuiYesNoCallback
                 logger.warn("Unable to start LAN server detection: " + exception.getMessage());
             }
 
-            this.serverListSelector = new ServerSelectionList(this, this.mc, this.width, this.height, 32, this.height - 64, 36);
-            this.serverListSelector.func_148195_a(this.savedServerList);
+//            this.serverListSelector = new ServerSelectionList(this, this.mc, this.width, this.height, 32, this.height - 64, 36);
+//            this.serverListSelector.func_148195_a(this.savedServerList);
         }
         else
         {
@@ -193,7 +193,7 @@ public class GuiMultiplayer extends GuiScreen implements GuiYesNoCallback
 
     private void refreshServerList()
     {
-        this.mc.displayGuiScreen(new GuiMultiplayer(this.parentScreen));
+        this.mc.displayGuiScreen(new dev.elysia.client.gui.ModernMultiplayer(this.parentScreen));
     }
 
     public void confirmClicked(boolean result, int id)

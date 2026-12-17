@@ -1,5 +1,6 @@
 package dev.elysia.client.module.impl.render;
 
+import cc.polyfrost.oneconfig.config.core.OneColor;
 import cc.polyfrost.oneconfig.internal.assets.SVGs;
 import dev.elysia.client.ElysiaClient;
 import dev.elysia.client.event.Event;
@@ -12,8 +13,8 @@ import dev.elysia.client.module.impl.render.arraylist.ArraylistRenderer;
 import dev.elysia.client.module.setting.Dropdown;
 import dev.elysia.client.module.setting.Slider;
 import dev.elysia.client.module.setting.Switch;
-import dev.elysia.client.nvg.font.Font;
-import dev.elysia.client.nvg.font.Fonts;
+import cc.polyfrost.oneconfig.renderer.font.Font;
+import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.DateUtil;
 import net.minecraft.client.resources.I18n;
@@ -81,6 +82,11 @@ public class HUD extends Module {
     public final Switch drawWatermark = new Switch("Watermark", true);
     public final Dropdown watermarkMode = new Dropdown("Watermark Mode", "Text", "Text", "SVG");
 
+    public final cc.polyfrost.oneconfig.config.options.impl.Color islandColor =
+            new cc.polyfrost.oneconfig.config.options.impl.Color(
+                    "Accent Color", true, new OneColor(255, 255 ,255, 255));
+    public final Switch rainbow = new Switch("Accent Color Rainbow", false);
+
     protected HUD() {
         super("HUD", Category.RENDER);
         initialize();
@@ -89,6 +95,7 @@ public class HUD extends Module {
     @Event
     public void onRender(Render2DEvent e) {
         if (mc.thePlayer == null) return;
+        if (!isEnabled()) return;
         ArraylistRenderer.render(e);
         drawWatermark();
         drawPotion(e);

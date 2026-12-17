@@ -86,6 +86,10 @@ public class BasicButton extends BasicElement {
         this(width, size, text, null, null, align, colorPalette);
     }
 
+    private boolean noBackground = false;
+
+    public void setNoBackground(boolean no) { this.noBackground = no; }
+
     @Override
     public void draw(long vg, float x, float y, InputHandler inputHandler) {
         NanoVGHelper nanoVGHelper = NanoVGHelper.INSTANCE;
@@ -98,8 +102,10 @@ public class BasicButton extends BasicElement {
         int color;
         if (colorPalette == ColorPalette.TERTIARY || colorPalette == ColorPalette.TERTIARY_DESTRUCTIVE) {
             color = currentColor;
-        } else {
+        } else if (!noBackground) {
             nanoVGHelper.drawRoundedRect(vg, x, y, this.width, this.height, currentColor, this.cornerRadius);
+            color = ColorUtils.setAlpha(Colors.WHITE, (int) (colorAnimation.getAlpha() * 255));
+        } else {
             color = ColorUtils.setAlpha(Colors.WHITE, (int) (colorAnimation.getAlpha() * 255));
         }
         final float middle = x + width / 2f;

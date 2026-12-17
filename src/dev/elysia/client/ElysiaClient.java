@@ -4,19 +4,23 @@ import cc.polyfrost.oneconfig.utils.Notifications;
 import dev.elysia.client.account.MicrosoftLoginManager;
 import dev.elysia.client.command.CommandManager;
 import dev.elysia.client.command.impl.BindCommand;
+import dev.elysia.client.command.impl.ConfigCommand;
 import dev.elysia.client.command.impl.HelpCommand;
 import dev.elysia.client.command.impl.PrefixCommand;
 import dev.elysia.client.command.impl.ToggleCommand;
-import dev.elysia.client.config.ConfigManager;
+import dev.elysia.client.config.ModuleConfigStore;
 import dev.elysia.client.event.EventManager;
 import dev.elysia.client.gui.island.DynamicIslandManager;
+import dev.elysia.client.gui.island.panels.TitleIslandPanel;
 import dev.elysia.client.input.KeyInputHandler;
 import dev.elysia.client.module.impl.combat.*;
+import dev.elysia.client.module.impl.movement.Clutch;
 import dev.elysia.client.module.impl.movement.MLG;
 import dev.elysia.client.module.impl.movement.Scaffold;
 import dev.elysia.client.module.impl.movement.Noslow;
 import dev.elysia.client.module.impl.player.ChestStealer;
 import dev.elysia.client.module.impl.player.InvCleaner;
+import dev.elysia.client.module.impl.player.KillResult;
 import dev.elysia.client.module.impl.render.*;
 import dev.elysia.client.nvg.Lwjgl3Natives;
 import dev.elysia.client.module.ModuleManager;
@@ -41,13 +45,12 @@ public final class ElysiaClient {
     public static final ElysiaClient INSTANCE = new ElysiaClient();
 
     public static final String NAME = "Elysia";
-    public static final String VERSION = "0.1.1";
+    public static final String VERSION = "0.1.7";
     public static final String BUILD_VERSION = "Development Build";
 
     private final EventManager eventManager = EventManager.INSTANCE;
     private final ModuleManager moduleManager = ModuleManager.INSTANCE;
     private final CommandManager commandManager = CommandManager.INSTANCE;
-    private final ConfigManager configManager = ConfigManager.INSTANCE;
 
     private final Random random = new Random();
 
@@ -59,7 +62,6 @@ public final class ElysiaClient {
     public EventManager getEventManager() { return eventManager; }
     public ModuleManager getModuleManager() { return moduleManager; }
     public CommandManager getCommandManager() { return commandManager; }
-    public ConfigManager getConfigManager() { return configManager; }
 
     public boolean isInitialized() { return initialized; }
 
@@ -72,8 +74,8 @@ public final class ElysiaClient {
         //    设置 org.lwjgl.librarypath 不会影响 MC 自己的 native 加载。
         Lwjgl3Natives.bootstrap();
 
-        // 1) 加载全局配置（前缀等）
-        configManager.load();
+        // 1) 加载统一配置（modules.json / hud.json，含全局杂项：命令前缀等）
+        ModuleConfigStore.INSTANCE.reload();
 
         // 2) 指令管理器本身作为事件监听器（监听 SendMessageEvent，拦截 .xxx 指令）
         eventManager.register(commandManager);
@@ -88,18 +90,25 @@ public final class ElysiaClient {
         eventManager.register(RotationUtil.INSTANCE);
 
         eventManager.register(DynamicIslandManager.INSTANCE);
+        // Title/Subtitle 接入灵动岛：注册后才能收到并拦截 S45PacketTitle
+        eventManager.register(TitleIslandPanel.instance());
 
         // 3) 注册内置指令
         commandManager.register(HelpCommand.INSTANCE);
         commandManager.register(ToggleCommand.INSTANCE);
         commandManager.register(BindCommand.INSTANCE);
         commandManager.register(PrefixCommand.INSTANCE);
+        commandManager.register(ConfigCommand.INSTANCE);
 
         // 4) 注册模块（每个模块类 INSTANCE 在构造时已 initialize()，
         //    这里调用 register 只是显式登记；以后新增模块往这里加一行）
         registerModules();
 
         DynamicIslandManager.loadSettings();
+
+        // 4.5) 音乐播放器（Aluminium MusicPlayer 移植）：初始化管理器 + 注册右 Ctrl 快捷键
+        dev.elysia.client.music.MusicManager.INSTANCE.init();
+        dev.elysia.client.music.MusicKeybind.INSTANCE.hashCode();
 
         MicrosoftLoginManager.restoreSession();
 
@@ -127,24 +136,30 @@ public final class ElysiaClient {
         moduleManager.register(Scaffold.INSTANCE);
         moduleManager.register(KillAura.INSTANCE);
         moduleManager.register(ChestStealer.INSTANCE);
+        moduleManager.register(KillResult.INSTANCE);
         moduleManager.register(InvCleaner.INSTANCE);
         moduleManager.register(AntiVelocity.INSTANCE);
         moduleManager.register(Crits.INSTANCE);
+        moduleManager.register(NameTag.INSTANCE);
+        moduleManager.register(Equipment.INSTANCE);
+        moduleManager.register(Scoreboard.INSTANCE);
         moduleManager.register(Rotations.INSTANCE);
         moduleManager.register(HUD.INSTANCE);
         moduleManager.register(ThrowableAura.INSTANCE);
         moduleManager.register(MLG.INSTANCE);
+        moduleManager.register(Clutch.INSTANCE);
         moduleManager.register(Target.INSTANCE);
         moduleManager.register(TargetHud.INSTANCE);
         moduleManager.register(Animations.INSTANCE);
         moduleManager.register(Noslow.INSTANCE);
+        moduleManager.register(ChestESP.INSTANCE);
     }
 
     /** 关闭时保存配置。 */
     public void shutdown() {
         if (!initialized) return;
+        dev.elysia.client.music.MusicManager.INSTANCE.shutdown();
         moduleManager.save();
-        configManager.save();
         initialized = false;
     }
 

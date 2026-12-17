@@ -62,6 +62,7 @@ public class MLG extends Module {
     public void onMotion(MotionEvent event) {
         if (mc.thePlayer == null || mc.theWorld == null) return;
         if (!isEnabled()) return;
+        if (Scaffold.INSTANCE.isEnabled()) return;
 
         if (mc.thePlayer.capabilities.isFlying) {
             resetState();

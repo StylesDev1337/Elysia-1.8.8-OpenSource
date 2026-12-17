@@ -117,10 +117,12 @@ public class ModConfigPage extends Page {
                 boolean selected = button.isToggled();
                 button.setToggled(similar);
                 button.draw(vg, buttonX, y + 16 + returned, inputHandler);
+                if (similar) drawCategoryAccent(vg, buttonX, y + 16 + returned, button.getWidth());
                 buttonX += button.getWidth() + 16;
                 button.setToggled(selected);
             } else {
                 button.draw(vg, buttonX, y + 16 + returned, inputHandler);
+                if (button.isToggled()) drawCategoryAccent(vg, buttonX, y + 16 + returned, button.getWidth());
                 buttonX += button.getWidth() + 16;
             }
         }
@@ -176,6 +178,13 @@ public class ModConfigPage extends Page {
             }
             return subcategories;
         }
+    }
+
+    /** 选中分类按钮下方的强调短线，现代简约点缀。 */
+    private static void drawCategoryAccent(long vg, float x, float y, int buttonWidth) {
+        NanoVGHelper h = NanoVGHelper.INSTANCE;
+        float w = Math.max(20f, buttonWidth * 0.4f);
+        h.drawRoundedRect(vg, x + (buttonWidth - w) / 2f, y + 30f, w, 2f, OneConfigGui.ACCENT, 1f);
     }
 
     public void switchCategory(String newCategory) {

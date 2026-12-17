@@ -63,6 +63,7 @@ public class SVGs {
     public static final SVG SKIDONION = new SVG("/assets/minecraft/southside/skidonion.svg");
     public static final SVG CONFIGS = new SVG("/assets/oneconfig/icons/configsicon.svg");
     public static final SVG LOGIN = new SVG("/assets/oneconfig/icons/login.svg");
+    public static final SVG MUSIC = new SVG("assets/oneconfig/icons/music.svg");
 
     public static final SVG COMBAT = new SVG("/assets/oneconfig/icons/combat.svg");
     public static final SVG MISC = new SVG("/assets/oneconfig/icons/movement.svg");

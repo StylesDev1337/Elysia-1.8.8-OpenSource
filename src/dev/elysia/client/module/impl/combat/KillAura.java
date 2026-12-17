@@ -83,6 +83,19 @@ public class KillAura extends Module {
 
     public KillAura() {
         super("KillAura", Category.COMBAT);
+        // 两个 CPS 滑块独立拖动时可能出现 Min > Max（例如 Min 拖到 20、Max 还是 12），
+        // 直接丢给 RandomUtils.nextDouble 会因 start > end 抛异常并让 Ticking entity 崩溃。
+        // 这里让两者互相约束，始终保持 Min <= Max。
+        minCps.onChange(v -> {
+            if (maxCps != null && v.floatValue() > maxCps.getValue()) {
+                maxCps.setValue(v.floatValue());
+            }
+        });
+        maxCps.onChange(v -> {
+            if (minCps != null && v.floatValue() < minCps.getValue()) {
+                minCps.setValue(v.floatValue());
+            }
+        });
         initialize();
     }
 
@@ -203,9 +216,11 @@ public class KillAura extends Module {
             if (!this.isEnabled()) return;
         }
 
-        if (minCps.getValue().intValue() != this.lastCPSMin || maxRange.getValue().intValue() != this.lastCPSMax) {
-            this.lastCPSMin = minCps.getValue().intValue();
-            this.lastCPSMax = maxRange.getValue().intValue();
+        int currentMinCps = minCps.getValue().intValue();
+        int currentMaxCps = maxCps.getValue().intValue();
+        if (currentMinCps != this.lastCPSMin || currentMaxCps != this.lastCPSMax) {
+            this.lastCPSMin = currentMinCps;
+            this.lastCPSMax = currentMaxCps;
             this.resetCPS();
         }
 
@@ -364,7 +379,17 @@ public class KillAura extends Module {
     }
 
     public void resetCPS() {
-        cpsDelay = (long) (1000 / Math.max(1, RandomUtils.nextDouble(minCps.getValue().floatValue(), maxCps.getValue().floatValue())));
+        float min = minCps.getValue();
+        float max = maxCps.getValue();
+        // 兜底：无论配置/旧数据/界面怎么改，都保证参数合法（非 NaN 且 min <= max）。
+        if (Float.isNaN(min) || Float.isInfinite(min)) min = 8f;
+        if (Float.isNaN(max) || Float.isInfinite(max)) max = 12f;
+        if (min > max) {
+            float swap = min;
+            min = max;
+            max = swap;
+        }
+        cpsDelay = (long) (1000 / Math.max(1, RandomUtils.nextDouble(min, max)));
         cpsTimer.reset();
     }
 

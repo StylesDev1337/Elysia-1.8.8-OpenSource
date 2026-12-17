@@ -2,6 +2,9 @@ package dev.elysia.client.gui.island;
 
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.events.Render2DEvent;
+import dev.elysia.client.gui.island.panels.ChestIslandPanel;
+import dev.elysia.client.gui.island.panels.TabIslandPanel;
+import dev.elysia.client.gui.island.panels.TitleIslandPanel;
 import dev.elysia.client.module.Module;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
@@ -149,46 +152,52 @@ public final class DynamicIslandManager {
     }
 
     // ============================================================
-    //  设置持久化（Elysia/island.json）
+    //  设置持久化（并入 modules.json 的 _global 节点）
     // ============================================================
 
-    private static final com.google.gson.Gson CFG_GSON =
-            new com.google.gson.GsonBuilder().setPrettyPrinting().create();
-    private static final java.nio.file.Path CFG =
+    private static final dev.elysia.client.config.ModuleConfigStore CFG_STORE =
+            dev.elysia.client.config.ModuleConfigStore.INSTANCE;
+    private static final String K_ENABLED = "island.enabled";
+    private static final String K_BLUR = "island.blur";
+    private static final String K_TAB = "island.tabIsland";
+    private static final java.nio.file.Path LEGACY_CFG =
             java.nio.file.Paths.get("Elysia", "island.json");
 
     public static void saveSettings() {
         try {
-            if (CFG.getParent() != null) java.nio.file.Files.createDirectories(CFG.getParent());
-            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
-            o.addProperty("enabled", islandEnabled);
-            o.addProperty("blur", islandBlur);
-            o.addProperty("tabIsland", TabIslandPanel.tabIslandEnabled);
-            o.addProperty("accent", DynamicIslandPainter.ACCENT);
-            try (java.io.Writer w = java.nio.file.Files.newBufferedWriter(
-                    CFG, java.nio.charset.StandardCharsets.UTF_8)) {
-                CFG_GSON.toJson(o, w);
-            }
+            CFG_STORE.setGlobalBoolean(K_ENABLED, islandEnabled);
+            CFG_STORE.setGlobalBoolean(K_BLUR, islandBlur);
+            CFG_STORE.setGlobalBoolean(K_TAB, TabIslandPanel.tabIslandEnabled);
         } catch (Exception e) {
             System.err.println("[Elysia] Failed to save island settings: " + e.getMessage());
         }
     }
 
     public static void loadSettings() {
-        if (!java.nio.file.Files.exists(CFG)) return;
-        try (java.io.Reader r = java.nio.file.Files.newBufferedReader(
-                CFG, java.nio.charset.StandardCharsets.UTF_8)) {
-            com.google.gson.JsonObject o = new com.google.gson.JsonParser().parse(r).getAsJsonObject();
-            if (o.has("enabled")) islandEnabled = o.get("enabled").getAsBoolean();
-            if (o.has("blur")) islandBlur = o.get("blur").getAsBoolean();
-            if (o.has("tabIsland")) TabIslandPanel.tabIslandEnabled = o.get("tabIsland").getAsBoolean();
-            if (o.has("accent")) {
-                int accent = o.get("accent").getAsInt();
-                DynamicIslandPainter.ACCENT = accent;
-                DynamicIslandPainter.HUD_PROGRESS = accent;
+        // 首次运行：把旧版 island.json 迁移进 modules.json 后删除
+        migrateLegacy();
+        islandEnabled = CFG_STORE.getGlobalBoolean(K_ENABLED, islandEnabled);
+        islandBlur = CFG_STORE.getGlobalBoolean(K_BLUR, islandBlur);
+        TabIslandPanel.tabIslandEnabled = CFG_STORE.getGlobalBoolean(K_TAB, TabIslandPanel.tabIslandEnabled);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void migrateLegacy() {
+        if (!java.nio.file.Files.exists(LEGACY_CFG)) return;
+        try {
+            String json = new String(java.nio.file.Files.readAllBytes(LEGACY_CFG),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            com.google.gson.JsonElement parsed = new com.google.gson.JsonParser().parse(json);
+            if (parsed != null && parsed.isJsonObject()) {
+                com.google.gson.JsonObject o = parsed.getAsJsonObject();
+                if (o.has("enabled")) CFG_STORE.setGlobalBoolean(K_ENABLED, o.get("enabled").getAsBoolean());
+                if (o.has("blur")) CFG_STORE.setGlobalBoolean(K_BLUR, o.get("blur").getAsBoolean());
+                if (o.has("tabIsland")) CFG_STORE.setGlobalBoolean(K_TAB, o.get("tabIsland").getAsBoolean());
             }
+            java.nio.file.Files.deleteIfExists(LEGACY_CFG);
+            System.out.println("[Elysia] migrated legacy island.json into modules.json");
         } catch (Exception e) {
-            System.err.println("[Elysia] Failed to load island settings: " + e.getMessage());
+            System.err.println("[Elysia] Failed to migrate island.json: " + e.getMessage());
         }
     }
 
@@ -260,12 +269,16 @@ public final class DynamicIslandManager {
         long now = now();
         DynamicIslandStatus status = defaultStatus();
 
-        // Tab 玩家列表面板优先于 ChestStealer：按住 Tab 时不该同时开箱子。
+        // 面板优先级：Tab（按住主动查看）> Title（瞬时标题）> Chest（箱子进度）。
         TabIslandPanel.IslandView tab = TabIslandPanel.instance().sample(viewportWidth);
-        ChestIslandPanel.IslandView chest = tab == null ? ChestIslandPanel.activeView() : null;
+        TitleIslandPanel.IslandView title = tab == null && TitleIslandPanel.titleIslandEnabled
+                ? TitleIslandPanel.instance().sample(viewportWidth) : null;
+        ChestIslandPanel.IslandView chest = (tab == null && title == null)
+                ? ChestIslandPanel.activeView() : null;
 
-        // 传给 STATE 的 Panel 决定外壳 morph 成什么形状：Tab 宽面板 / 箱子网格 / 无（胶囊）。
+        // 传给 STATE 的 Panel 决定外壳 morph 成什么形状：Tab 宽面板 / Title 宽面板 / 箱子网格 / 无（胶囊）。
         DynamicIslandState.Panel panel = tab != null ? tab.panel()
+                : title != null ? title.panel()
                 : chest != null ? chest.panel() : null;
         DynamicIslandState.Frame frame = STATE.frame(now, viewportWidth, status, SURFACE, false, panel);
         DynamicIslandPainter.paint(SURFACE, frame, viewportWidth);
@@ -274,6 +287,9 @@ public final class DynamicIslandManager {
             // 文字 / 行底色 / ping 在 NanoVG 帧内；真实头像排进外壳之上的 GL 层。
             TabIslandPanel.instance().paint(SURFACE, tab, frame, viewportWidth);
             TabIslandPanel.instance().enqueueFaces(tab, frame, viewportWidth);
+        } else if (title != null) {
+            // Title / Subtitle 纯 NanoVG 绘制，无需 GL 层。
+            TitleIslandPanel.instance().paint(SURFACE, title, frame, viewportWidth);
         } else if (chest != null) {
             ChestIslandPanel.Geometry geometry = new ChestIslandPanel.Geometry(frame, viewportWidth);
             // 反馈高亮画在 NanoVG 外壳帧内（被物品覆盖的位置本就空了，可见）。
@@ -318,12 +334,6 @@ public final class DynamicIslandManager {
     public static synchronized void postProgress(String detail, float progress) {
         if (mc.thePlayer == null) return;
         STATE.postScaffold(detail, progress, now());
-    }
-
-    /** InvCleaner 专属进度面板（独立 key，不与 Scaffold 互相覆盖）。 */
-    public static synchronized void postCleaner(String detail, float progress) {
-        if (mc.thePlayer == null) return;
-        STATE.postCleaner(detail, progress, now());
     }
 
     /** ChestStealer 专属进度面板（独立 key，不与 Scaffold 互相覆盖）。 */

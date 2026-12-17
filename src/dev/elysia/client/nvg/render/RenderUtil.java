@@ -1,20 +1,26 @@
 package dev.elysia.client.nvg.render;
 
-import dev.elysia.client.nvg.NanoVGHelper;
+import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
 import dev.elysia.client.nvg.NanoVGQueue;
-import dev.elysia.client.nvg.font.Font;
-import dev.elysia.client.nvg.font.Fonts;
+import cc.polyfrost.oneconfig.renderer.font.Font;
+import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import dev.elysia.client.nvg.render.shader.ShaderUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.Vec3;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.nanovg.NanoVG;
+import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.util.glu.GLU;
 
 import java.awt.Color;
 import java.io.InputStream;
@@ -1028,7 +1034,7 @@ public final class RenderUtil {
     // ---------- URL ----------
     /** 可点击的蓝色下划线链接。inputHandler 由调用方持有。 */
     public static void drawURL(String url, float x, float y, float size, Font font,
-                               dev.elysia.client.nvg.utils.InputHandler inputHandler) {
+                               cc.polyfrost.oneconfig.utils.InputHandler inputHandler) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawURL(
                 NanoVGQueue.vg(), url, x, y, size, font, inputHandler));
     }
@@ -1071,7 +1077,7 @@ public final class RenderUtil {
     }
 
     // ---------- Info 圆形图标 ----------
-    public static void drawInfo(dev.elysia.client.nvg.InfoType type,
+    public static void drawInfo(cc.polyfrost.oneconfig.config.data.InfoType type,
                                 float x, float y, float size) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawInfo(
                 NanoVGQueue.vg(), type, x, y, size));
@@ -1119,4 +1125,170 @@ public final class RenderUtil {
     }
 
 
+    /**
+     * 把世界坐标投影成屏幕逻辑像素坐标（NanoVG 的 GUI 坐标系，0,0 左上）。
+     * 返回 null 表示在相机背后或不可见。
+     */
+    public static Vec3 project(final float factor, final double x, final double y, final double z) {
+        // 自己分配缓冲，别依赖 ActiveRenderInfo 的 private 字段
+        java.nio.FloatBuffer out = BufferUtils.createFloatBuffer(3);
+        // 1.8.8 里 Project.gluProject 的 float 重载：
+        // boolean gluProject(float objX, float objY, float objZ,
+        //                    FloatBuffer modelMatrix, FloatBuffer projMatrix,
+        //                    IntBuffer viewport, FloatBuffer winPos)
+        if (org.lwjgl.util.glu.Project.gluProject(
+                (float) x, (float) y, (float) z,
+                ActiveRenderInfo.MODELVIEW,
+                ActiveRenderInfo.PROJECTION,
+                ActiveRenderInfo.VIEWPORT,
+                out)) {
+            float sx = out.get(0);
+            float sy = out.get(1);
+            float sz = out.get(2);
+            return new Vec3(
+                    sx / factor,
+                    (Display.getHeight() - sy) / factor,
+                    sz);
+        }
+        return null;
+    }
+
+    /** 屏幕坐标。替代 com.sun.javafx.geom.Vec2f：Java 21 模块系统不导出 com.sun.javafx.geom，外部启动器会直接 IllegalAccessError。 */
+    public static final class ScreenPos {
+        public final float x;
+        public final float y;
+
+        public ScreenPos(float x, float y) {
+            this.x = x;
+            this.y = y;
+        }
+    }
+
+    public static ScreenPos entityScreenPos(Entity entity, float partialTicks) {
+        if (entity == null || mc == null || mc.thePlayer == null) return null;
+
+        double x = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * partialTicks
+                - mc.getRenderManager().viewerPosX;
+        double y = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * partialTicks
+                - mc.getRenderManager().viewerPosY + entity.height / 2.0;
+        double z = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * partialTicks
+                - mc.getRenderManager().viewerPosZ;
+
+        float factor = getGuiScale();
+        Vec3 projected = project(factor, x, y, z);
+        if (projected == null) return null;
+        // NDC z 范围是 -1..1
+        if (projected.zCoord < -1 || projected.zCoord > 1) return null;
+        return new ScreenPos((float) projected.xCoord, (float) projected.yCoord);
+    }
+
+    // add blurs
+    // ============================================================
+    //  带模糊的矩形绘制（WithBlur）
+    // ============================================================
+
+    /**
+     * 带模糊的普通矩形。
+     * @param blurRadius 模糊半径（只用于 BlurRenderer 的圆角，传 0 表示直角）
+     */
+    public static void drawRectWithBlur(float x, float y, float w, float h, int color, float blurRadius) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, blurRadius));
+        }
+        drawRect(x, y, w, h, color);
+    }
+
+    /** 带模糊的圆角矩形描边：先糊，再画 outline。 */
+    public static void drawRoundedOutlineWithBlur(float x, float y, float w, float h,
+                                                  float radius, float thickness,
+                                                  int fillColor, int outlineColor) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, radius));
+        }
+        drawRoundedOutline(x, y, w, h, radius, thickness, fillColor, outlineColor);
+    }
+
+    /**
+     * 带模糊的变角圆角矩形。
+     * BlurRenderer 只支持单一 radius，这里取四角最小值作为模糊圆角；
+     * 四角全 0 时按直角模糊（radius=0）。
+     */
+    public static void drawRoundedRectVariedWithBlur(float x, float y, float w, float h,
+                                                     int color,
+                                                     float rTL, float rTR, float rBR, float rBL) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            float r = Math.min(Math.min(rTL, rTR), Math.min(rBR, rBL));
+            float finalR = Math.max(0f, r);
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, finalR));
+        }
+        drawRoundedRectVaried(x, y, w, h, color, rTL, rTR, rBR, rBL);
+    }
+
+    /** 带模糊的渐变矩形（四角）。 */
+    public static void drawGradientRectWithBlur(float x, float y, float w, float h,
+                                                int c1, int c2, int c3, int c4, float blurRadius) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, blurRadius));
+        }
+        drawGradientRect(x, y, w, h, c1, c2, c3, c4);
+    }
+
+    /** 带模糊的水平渐变矩形。 */
+    public static void drawHorizontalGradientWithBlur(float x, float y, float w, float h,
+                                                      int c1, int c2, float blurRadius) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, blurRadius));
+        }
+        drawHorizontalGradient(x, y, w, h, c1, c2);
+    }
+
+    /** 带模糊的垂直渐变矩形。 */
+    public static void drawVerticalGradientWithBlur(float x, float y, float w, float h,
+                                                    int c1, int c2, float blurRadius) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, blurRadius));
+        }
+        drawVerticalGradient(x, y, w, h, c1, c2);
+    }
+
+    /** 带模糊的边框矩形（只糊内部区域，不画模糊边框）。 */
+    public static void drawBorderedRectWithBlur(float x, float y, float w, float h,
+                                                float thickness, int fill, int border,
+                                                float blurRadius) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x + thickness, y + thickness,
+                    Math.max(0f, w - thickness * 2), Math.max(0f, h - thickness * 2), blurRadius));
+        }
+        drawBorderedRect(x, y, w, h, thickness, fill, border);
+    }
+
+    /** 带模糊的 Direction 版渐变矩形。 */
+    public static void drawGradientRectWithBlur(float x, float y, float w, float h,
+                                                int c1, int c2,
+                                                NanoVGHelper.GradientDirection direction,
+                                                float blurRadius) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, blurRadius));
+        }
+        drawGradientRect(x, y, w, h, c1, c2, direction);
+    }
+
+    /** 带模糊的圆角渐变矩形。 */
+    public static void drawGradientRoundedRectWithBlur(float x, float y, float w, float h,
+                                                       int c1, int c2, float radius,
+                                                       NanoVGHelper.GradientDirection direction) {
+        if (w <= 0 || h <= 0) return;
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, radius));
+        }
+        drawGradientRoundedRect(x, y, w, h, c1, c2, radius, direction);
+    }
 }

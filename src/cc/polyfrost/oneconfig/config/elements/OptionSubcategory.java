@@ -63,7 +63,10 @@ public class OptionSubcategory {
         if (filteredOptions.size() == 0 && filteredTop.size() == 0 && filteredBottom.size() == 0) return 0;
         int optionY = y;
         if (!name.equals("")) {
-            nanoVGHelper.drawText(vg, name, x, y + 12, Colors.WHITE_90, 24, Fonts.MEDIUM);
+            // 分组标题：强调色竖条 + 标题
+            nanoVGHelper.drawRoundedRect(vg, x, y + 16, 3f, 22f,
+                    cc.polyfrost.oneconfig.gui.OneConfigGui.ACCENT, 2f);
+            nanoVGHelper.drawText(vg, name, x + 14, y + 12, Colors.WHITE_90, 24, Fonts.MEDIUM);
             optionY += 36;
         }
 
@@ -86,7 +89,10 @@ public class OptionSubcategory {
                 }
                 backgroundSize += option.getHeight() + 16;
             }
-            nanoVGHelper.drawRoundedRect(vg, x - 16, optionY, 1024, backgroundSize, Colors.GRAY_900, 20);
+            // 选项卡片：半透明玻璃底 + 柔和描边，现代简约层次
+            nanoVGHelper.drawRoundedRect(vg, x - 16, optionY, 1024, backgroundSize, 0x3A1C2028, 20);
+            nanoVGHelper.drawHollowRoundRect(vg, x - 16, optionY, 1024, backgroundSize,
+                    cc.polyfrost.oneconfig.gui.OneConfigGui.STROKE, 20, 1f);
             optionY += 16;
         }
 

@@ -2,7 +2,8 @@ package dev.elysia.client.gui.island;
 
 import static dev.elysia.client.gui.island.DynamicIslandState.*;
 
-import dev.elysia.client.nvg.font.Font;
+import cc.polyfrost.oneconfig.renderer.font.Font;
+import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 
@@ -20,7 +21,7 @@ public final class DynamicIslandSurface implements DynamicIslandPainter.Surface 
 
     // 字重映射：大字号用半粗，小字号用常规
     private static Font fontOf(float size) {
-        return size >= 10f ? RenderUtil.FONT_SEMIBOLD : RenderUtil.FONT_REGULAR;
+        return size >= 10f ? Fonts.MONO_BOLD : Fonts.MONO;
     }
 
     // ============================================================
@@ -88,7 +89,7 @@ public final class DynamicIslandSurface implements DynamicIslandPainter.Surface 
     public boolean blur(float x, float y, float w, float h, float radius) {
         // 现场区域拷贝管线：只拷目标区域，失败自动熔断回退纯色底。
         if (!DynamicIslandManager.islandBlur) return false;
-        return RenderUtil.drawBlurBackground(x, y, w, h, radius, 0xB0101010);
+        return RenderUtil.drawBlurBackground(x, y, w, h, radius, 0x80101010);
     }
 
     // ============================================================

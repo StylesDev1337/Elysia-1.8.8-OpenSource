@@ -3,7 +3,8 @@ plugins {
 }
 
 group = 'dev.elysia'
-version = '0.0.1'
+// 与 ElysiaClient.VERSION 保持一致；jar 产物命名见 archiveFileName
+version = '0.1.7'
 
 // 与 IntelliJ (misc.xml languageLevel=JDK_1_8) 一致：产物必须是 Java 8 字节码
 java {
@@ -56,7 +57,7 @@ tasks.withType(JavaCompile).configureEach {
 // 旧的 IntelliJ artifact (elysia.jar) 只打 module output，所以缺 nvg/lwjgl3 依赖。
 // ---------------------------------------------------------------------------
 jar {
-    archiveFileName = 'elysia.jar'
+    archiveFileName = "Elysia${version}.jar"
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     manifest {

@@ -75,11 +75,13 @@ public class MainMenu extends GuiScreen {
         items.add(new MenuItem(I18n.format("menu.singleplayer"),
                 () -> mc.displayGuiScreen(new GuiSelectWorld(this))));
         items.add(new MenuItem(I18n.format("menu.multiplayer"),
-                () -> mc.displayGuiScreen(new GuiMultiplayer(this))));
+                () -> mc.displayGuiScreen(new dev.elysia.client.gui.ModernMultiplayer(this))));
         items.add(new MenuItem(I18n.format("menu.options"),
                 () -> mc.displayGuiScreen(new GuiOptions(this, mc.gameSettings))));
         items.add(new MenuItem("Accounts",
                 () -> mc.displayGuiScreen(new GuiAccounts(this))));
+        items.add(new MenuItem("Music",
+                () -> mc.displayGuiScreen(dev.elysia.client.music.MusicManager.INSTANCE.getScreen())));
         items.add(new MenuItem(I18n.format("options.language"),
                 () -> mc.displayGuiScreen(new GuiLanguage(this, mc.gameSettings, mc.getLanguageManager()))));
         items.add(new MenuItem(I18n.format("menu.quit"),

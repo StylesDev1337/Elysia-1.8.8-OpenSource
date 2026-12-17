@@ -1,8 +1,8 @@
 package dev.elysia.client.module.impl.render.targethud;
 
 import dev.elysia.client.nvg.NanoVGQueue;
-import dev.elysia.client.nvg.font.Font;
-import dev.elysia.client.nvg.font.Fonts;
+import cc.polyfrost.oneconfig.renderer.font.Font;
+import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;

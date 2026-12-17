@@ -25,7 +25,7 @@ import net.minecraft.client.gui.GuiDisconnected;
 import net.minecraft.client.gui.GuiDownloadTerrain;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiMerchant;
-import net.minecraft.client.gui.GuiMultiplayer;
+//import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiScreenBook;
 import net.minecraft.client.gui.GuiScreenDemo;
@@ -810,7 +810,7 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient
         }
         else
         {
-            this.gameController.displayGuiScreen(new GuiDisconnected(new GuiMultiplayer(new MainMenu()), "disconnect.lost", reason));
+            this.gameController.displayGuiScreen(new GuiDisconnected(new dev.elysia.client.gui.ModernMultiplayer(new MainMenu()), "disconnect.lost", reason));
         }
     }
 
@@ -1039,6 +1039,12 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient
             else
             {
                 entity.handleStatusUpdate(packetIn.getOpCode());
+                // Elysia: 死亡状态（opCode 3）派发 EntityDeathEvent，供 KillResult 等模块使用
+                if (packetIn.getOpCode() == 3 && entity instanceof net.minecraft.entity.EntityLivingBase)
+                {
+                    dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(
+                            new dev.elysia.client.event.events.EntityDeathEvent((net.minecraft.entity.EntityLivingBase)entity));
+                }
             }
         }
     }

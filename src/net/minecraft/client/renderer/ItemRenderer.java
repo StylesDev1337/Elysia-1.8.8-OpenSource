@@ -381,7 +381,13 @@ public class ItemRenderer
             }
             else
             {
-                this.func_178105_d(f1);
+                // Animations 模块：OddSwing 接入点（与 LiquidBounce 一致，开启后跳过普通挥动的位移变换）
+                dev.elysia.client.module.impl.render.Animations oddAnim =
+                        dev.elysia.client.module.impl.render.Animations.INSTANCE;
+                if (!oddAnim.isEnabled() || !oddAnim.isOddSwing())
+                {
+                    this.func_178105_d(f1);
+                }
                 this.transformFirstPersonItem(f, f1);
             }
 

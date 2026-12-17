@@ -6,6 +6,8 @@ import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Random;
+
+import dev.elysia.client.gui.island.panels.TabIslandPanel;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
@@ -347,7 +349,7 @@ public class GuiIngame extends Gui
 
         // Elysia: 按住 Tab 时，若灵动岛已接管玩家列表，则拦截原版 Tab 屏（改由灵动岛 morph 出宽面板绘制）。
         // 仍调用 updatePlayerList(true) 以维护 header/footer 等原生数据（NetHandler 会用到）。
-        boolean elysiaTabIsland = dev.elysia.client.gui.island.TabIslandPanel.shouldShow();
+        boolean elysiaTabIsland = TabIslandPanel.shouldShow();
         if (!this.mc.gameSettings.keyBindPlayerList.isKeyDown() || this.mc.isIntegratedServerRunning() && this.mc.thePlayer.sendQueue.getPlayerInfoMap().size() <= 1 && scoreobjective1 == null)
         {
             this.overlayPlayerList.updatePlayerList(false);
@@ -564,6 +566,9 @@ public class GuiIngame extends Gui
     {
         Scoreboard scoreboard = p_180475_1_.getScoreboard();
         Collection collection = scoreboard.getSortedScores(p_180475_1_);
+
+        if (dev.elysia.client.hud.impl.ScoreboardHud.shouldHideVanilla()) return;
+
         ArrayList arraylist = Lists.newArrayList(Iterables.filter(collection, new Predicate()
         {
             private static final String __OBFID = "CL_00001958";

@@ -36,7 +36,6 @@ public final class DynamicIslandState {
    public static final long PROGRESS_MS = 2500;
    /** 各进度面板的独立 key —— 不同模块互不覆盖。 */
    public static final String SCAFFOLD_KEY = "scaffold";
-   public static final String CLEANER_KEY = "inv-cleaner";
    public static final String STEALER_KEY = "chest-stealer";
    private static final double MORPH_DECAY = 8.7;
    private static final double MORPH_FREQUENCY = 8;
@@ -48,12 +47,12 @@ public final class DynamicIslandState {
    private boolean wasIdle = true;
    private boolean wasPanel;
 
-   public enum Icon { TOGGLE, SUCCESS, WARNING, INFO, SCAFFOLD, BREAKING, CLEANER, STEALER }
+   public enum Icon { TOGGLE, SUCCESS, WARNING, INFO, SCAFFOLD, BREAKING, STEALER }
 
    /** 是否为进度面板类图标（统一高度 / 布局 / 存活策略）。 */
    public static boolean isProgress(Icon icon) {
       return icon == Icon.SCAFFOLD || icon == Icon.BREAKING
-         || icon == Icon.CLEANER || icon == Icon.STEALER;
+         || icon == Icon.STEALER;
    }
 
    /** 文字宽度测量回调（由渲染面实现）。 */
@@ -170,11 +169,6 @@ public final class DynamicIslandState {
    public void postBreaking(String blockName, float progress, long now) {
       postProgress("bed-aura", "Breaking " + blockName,
          "Break Progress: " + (int) (clamp(progress, 0, 1) * 100) + "%", Icon.BREAKING, progress, now);
-   }
-
-   /** 背包整理进度面板（InvCleaner 专属）。 */
-   public void postCleaner(String detail, float progress, long now) {
-      postProgress(CLEANER_KEY, "Inventory Cleaner", detail, Icon.CLEANER, progress, now);
    }
 
    /** 箱子搬运进度面板（ChestStealer 专属）。 */

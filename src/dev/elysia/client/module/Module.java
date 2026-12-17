@@ -6,6 +6,7 @@ import cc.polyfrost.oneconfig.config.data.Mod;
 import cc.polyfrost.oneconfig.config.data.ModCategory;
 import cc.polyfrost.oneconfig.config.options.impl.KeyBind;
 import cc.polyfrost.oneconfig.utils.Notifications;
+import dev.elysia.client.config.ModuleConfigStore;
 import dev.elysia.client.event.EventManager;
 import dev.elysia.client.gui.island.DynamicIslandManager;
 import dev.elysia.client.util.client.NullPointerHelper;
@@ -73,6 +74,11 @@ public abstract class Module extends Config {
         if (initialized) return;
         initialized = true;
 
+        // 先用统一 modules.json 覆盖本模块的 Option 值，再生成 option list。
+        // 必须在 super.initialize() 之前：OneConfig 在 super 里按旧的逐模块文件判断
+        // 是否存在并可能 save()，我们要确保那时内存值已是磁盘上的最新值。
+        ModuleConfigStore.INSTANCE.loadModule(this);
+
         super.initialize();
 
         registerKeyBind(bind.getValue(), () -> {
@@ -133,6 +139,26 @@ public abstract class Module extends Config {
     /** 兼容旧代码。 */
     public void setEnable(boolean e) {
         super.setEnable(e);
+    }
+
+    // ---- 配置持久化：全部落到统一 modules.json，而不是每模块一个文件 ----
+
+    /** OneConfig 在 initialize()/ConfigCore 定时保存里都会调用，改道统一仓库。 */
+    @Override
+    public void save() {
+        ModuleConfigStore.INSTANCE.saveModule(this);
+    }
+
+    /** OneConfig 在逐模块文件存在时调用，改道统一仓库（幂等）。 */
+    @Override
+    public void load() {
+        ModuleConfigStore.INSTANCE.loadModule(this);
+    }
+
+    /** 切换 profile 时 OneConfig 重新加载，改道统一仓库。 */
+    @Override
+    public void reInitialize() {
+        ModuleConfigStore.INSTANCE.loadModule(this);
     }
 
     public String getName() { return mod.name; }

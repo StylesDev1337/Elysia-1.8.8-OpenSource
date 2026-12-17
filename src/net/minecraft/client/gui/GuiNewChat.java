@@ -1,10 +1,10 @@
 package net.minecraft.client.gui;
 
 import com.google.common.collect.Lists;
-import dev.elysia.client.nvg.ColorCodes;
+import cc.polyfrost.oneconfig.ColorCodes;
 import dev.elysia.client.nvg.NanoVGQueue;
-import dev.elysia.client.nvg.font.Font;
-import dev.elysia.client.nvg.font.Fonts;
+import cc.polyfrost.oneconfig.renderer.font.Font;
+import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.Animation;
 import net.minecraft.client.Minecraft;

@@ -54,6 +54,7 @@ import cc.polyfrost.oneconfig.libs.universal.UKeyboard;
 import cc.polyfrost.oneconfig.libs.universal.UResolution;
 import cc.polyfrost.oneconfig.platform.Platform;
 import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
+import cc.polyfrost.oneconfig.renderer.NanoVGHelper.GradientDirection;
 import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import cc.polyfrost.oneconfig.renderer.scissor.Scissor;
 import cc.polyfrost.oneconfig.renderer.scissor.ScissorHelper;
@@ -69,6 +70,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class OneConfigGui extends OneUIScreen {
+    /** 现代简约主题色：霓虹蓝紫强调 + 深色玻璃层次，供 GUI / ModCard / SideBar 共用。 */
+    public static final int ACCENT = 0xFF5B8CFF;          // 主强调（柔和蓝）
+    public static final int ACCENT_LIGHT = 0xFF8FB0FF;    // 强调高光
+    public static final int ACCENT_DIM = 0x665B8CFF;      // 强调半透明
+    public static final int ACCENT_FAINT = 0x335B8CFF;    // 强调极淡
+    public static final int GLASS_SIDEBAR = 0x66161A22;   // 侧栏玻璃（带冷色调）
+    public static final int GLASS_CONTENT = 0x4A12151B;   // 内容区玻璃
+    public static final int STROKE = 0x24FFFFFF;          // 通用描边
+    public static final int STROKE_STRONG = 0x3DFFFFFF;   // 强描边
+
     private static final InputHandler DUMMY_HANDLER = new InputHandler();
     public static OneConfigGui INSTANCE;
 
@@ -244,23 +255,33 @@ public class OneConfigGui extends OneUIScreen {
         nanoVGHelper.scale(vg, scale, scale);
         inputHandler.scale(scale, scale);
 
-        nanoVGHelper.drawDropShadow(vg, x, y, 1280, 800, 64, 0, 20);
+        nanoVGHelper.drawDropShadow(vg, x, y, 1280, 800, 72, 0, 24);
 
         Scissor mainPanel = scissorHelper.scissor(vg, x, y, 224, 800);
-        nanoVGHelper.drawRoundedRect(vg, x, y, 244, 800, 0x59000000, 20f);   // 毛玻璃：35% 黑，透出模糊背景
+        nanoVGHelper.drawGradientRoundedRect(vg, x, y, 244, 800,
+                GLASS_SIDEBAR, 0x55202835, 20f, GradientDirection.DOWN);
+        // 侧栏右缘强调细线
+        nanoVGHelper.drawRect(vg, x + 222, y + 20, 2, 760, ACCENT_FAINT);
         scissorHelper.resetScissor(vg, mainPanel);
 
-        // 内容面板：毛玻璃半透明黑
+        // 内容面板：毛玻璃半透明黑 + 冷色渐变
         Scissor contentPanel = scissorHelper.scissor(vg, x + 224, y, 1056, 800);
-        nanoVGHelper.drawRoundedRect(vg, x + 224 - 20, y, 1056 + 20, 800, 0x47000000, 20f);  // 28% 黑
+        nanoVGHelper.drawGradientRoundedRect(vg, x + 224 - 20, y, 1056 + 20, 800,
+                0x51191D26, GLASS_CONTENT, 20f, GradientDirection.DOWN);
         scissorHelper.resetScissor(vg, contentPanel);
 
-        // 分割线：透明度降低
-        nanoVGHelper.drawLine(vg, x + 224, y + 72, x + 1280, y + 72, 1, 0x33FFFFFF);
-        nanoVGHelper.drawLine(vg, x + 224, y, x + 222, y + 800, 1, 0x33FFFFFF);
+//        // 顶部强调条：从强调色渐隐，现代简约点缀
+//        nanoVGHelper.drawGradientRect(vg, x, y, 1280, 3, ACCENT, ACCENT_FAINT,
+//                GradientDirection.LEFT);
 
-        nanoVGHelper.drawSvg(vg, SVGs.LOGO, x + 27f, y + 18f,  40f, 40f);
-//        nanoVGHelper.drawText(vg, "Elysia", x + 67f, y + 40f, Colors.WHITE, 12, Fonts.BOLD);
+        // 分割线：柔和描边
+        nanoVGHelper.drawLine(vg, x + 224, y + 72, x + 1280, y + 72, 1, STROKE);
+        nanoVGHelper.drawLine(vg, x + 224, y + 3, x + 224, y + 800, 1, STROKE);
+
+        // Logo + 品牌名：强调色小圆点 + 标题 + 副标题
+        nanoVGHelper.drawSvg(vg, SVGs.LOGO, x + 24f, y + 16f, 40f, 40f);
+        nanoVGHelper.drawText(vg, "ELYSIA", x + 70f, y + 24f, Colors.WHITE, 19f, Fonts.BOLD);
+        nanoVGHelper.drawText(vg, "CLIENT SETTINGS", x + 71f, y + 45f, ACCENT, 9f, Fonts.SEMIBOLD);
 
         textInputField.draw(vg, x + 1020, y + 16, inputHandler);
         sideBar.draw(vg, x, y, inputHandler);
@@ -317,10 +338,14 @@ public class OneConfigGui extends OneUIScreen {
             boolean hovered = inputHandler.isAreaHovered((int) breadcrumbX, y + 24, (int) width, 36);
             int color = Colors.WHITE_60;
             if (i == currentPage.parents.size() - 1) color = Colors.WHITE;
-            else if (hovered && !Platform.getMousePlatform().isButtonDown(0)) color = Colors.WHITE_80;
+            else if (hovered && !Platform.getMousePlatform().isButtonDown(0)) color = ACCENT_LIGHT;
             nanoVGHelper.drawText(vg, title, breadcrumbX, y + 38, color, 24f, Fonts.SEMIBOLD);
+            // 当前页标题下的强调短线
+            if (i == currentPage.parents.size() - 1)
+                nanoVGHelper.drawRect(vg, breadcrumbX, y + 66, Math.max(16f, width * 0.35f), 2f, ACCENT);
             if (i != 0)
-                nanoVGHelper.drawSvg(vg, SVGs.CARET_RIGHT, breadcrumbX - 28, y + 25, 24, 24, color);
+                nanoVGHelper.drawSvg(vg, SVGs.CARET_RIGHT, breadcrumbX - 28, y + 25, 24, 24,
+                        i == currentPage.parents.size() - 1 ? ACCENT : Colors.WHITE_40);
             if (hovered && inputHandler.isClicked()) openPage(currentPage.parents.get(i));
             breadcrumbX += width + 32;
         }

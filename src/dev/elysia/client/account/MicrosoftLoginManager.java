@@ -194,6 +194,9 @@ public class MicrosoftLoginManager {
      * → 应用到 Session。失败就静默保持离线，不影响启动。
      */
     public static void restoreSession() {
+        // 由 ElysiaLauncher 启动时，会话已通过 --accessToken 等参数传入；不要再用旧的
+        // account.json 在后台刷新并覆盖启动器选择的账号。
+        if (Boolean.getBoolean("elysia.skipAccountRestore")) return;
         if (!Files.exists(ACCOUNT_FILE)) return;
 
         new Thread(() -> {

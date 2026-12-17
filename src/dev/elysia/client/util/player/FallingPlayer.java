@@ -29,6 +29,11 @@ public class FallingPlayer extends Util {
     @Getter
     private float jumpMovementFactor;
 
+    /** 投掷物模式（鸡蛋/雪球等）：每 tick 位移后乘阻力、再减去重力。 */
+    private final boolean projectile;
+    private final double gravityVelocity;
+    private final double drag;
+
     public FallingPlayer(double x, double y, double z, double motionX, double motionY, double motionZ,
                          float yaw, float strafe, float forward, float jumpMovementFactor) {
         this.x = x;
@@ -41,6 +46,34 @@ public class FallingPlayer extends Util {
         this.strafe = strafe;
         this.forward = forward;
         this.jumpMovementFactor = jumpMovementFactor;
+        this.projectile = false;
+        this.gravityVelocity = 0.08D;
+        this.drag = 0.98D;
+    }
+
+    private FallingPlayer(double x, double y, double z, double motionX, double motionY, double motionZ,
+                          double gravityVelocity, double drag) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.motionX = motionX;
+        this.motionY = motionY;
+        this.motionZ = motionZ;
+        this.yaw = 0f;
+        this.strafe = 0f;
+        this.forward = 0f;
+        this.jumpMovementFactor = 0f;
+        this.projectile = true;
+        this.gravityVelocity = gravityVelocity;
+        this.drag = drag;
+    }
+
+    /**
+     * 投掷物轨迹模拟器，物理与 {@code EntityThrowable} 一致：
+     * 每 tick 先按当前速度位移，再 {@code motion *= 0.99}、{@code motionY -= 0.03}。
+     */
+    public static FallingPlayer projectile(double x, double y, double z, double motionX, double motionY, double motionZ) {
+        return new FallingPlayer(x, y, z, motionX, motionY, motionZ, 0.03D, 0.99D);
     }
 
     public FallingPlayer(EntityPlayer player) {
@@ -55,6 +88,16 @@ public class FallingPlayer extends Util {
     }
 
     private void calculateForTick() {
+        if (projectile) {
+            x += motionX;
+            y += motionY;
+            z += motionZ;
+            motionX *= drag;
+            motionY *= drag;
+            motionZ *= drag;
+            motionY -= gravityVelocity;
+            return;
+        }
         float sr = strafe * 0.9800000190734863f;
         float fw = forward * 0.9800000190734863f;
         float v = sr * sr + fw * fw;

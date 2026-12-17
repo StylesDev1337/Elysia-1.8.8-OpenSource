@@ -20,9 +20,11 @@ public final class TargetHud extends Module {
     public static final TargetHud INSTANCE = new TargetHud();
 
     /** 选项顺序必须与 TargetHudElement.Mode 枚举顺序一致。 */
-    public final Dropdown mode = new Dropdown("Mode", "Southside",
-            "Vanilla", "Retro", "ModernVanilla", "Old", "Plus", "Myau", "New", "Southside", "Simple");
+    public final Dropdown mode = new Dropdown("Mode", "Glass",
+            "Vanilla", "Retro", "ModernVanilla", "Southside", "Glass");
     public final Switch multipleTargets = new Switch("Multiple Targets", "", false);
+    /** 毛玻璃背景：对卡片区域做高斯模糊（FBO 不可用时自动回退纯色）。 */
+    public final Switch blur = new Switch("Blur Background", "毛玻璃模糊背景", true);
 
     /**
      * HUD 对象（继承 OneConfig 的 Hud）。必须声明在 initialize() 之前，

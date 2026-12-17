@@ -458,7 +458,7 @@ public class EntityPlayerSP extends AbstractClientPlayer
 
     protected boolean pushOutOfBlocks(double x, double y, double z)
     {
-        if (this.noClip)
+        if (this.noClip || dev.elysia.client.module.impl.movement.Clutch.INSTANCE.isPlayerFrozen(this))
         {
             return false;
         }

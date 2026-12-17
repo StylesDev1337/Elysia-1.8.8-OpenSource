@@ -1,7 +1,8 @@
 package dev.elysia.client.command;
 
 import cc.polyfrost.oneconfig.utils.Notifications;
-import dev.elysia.client.config.ConfigManager;
+import com.google.gson.JsonPrimitive;
+import dev.elysia.client.config.ModuleConfigStore;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.events.SendMessageEvent;
 import dev.elysia.client.util.player.ChatUtil;
@@ -47,13 +48,14 @@ public final class CommandManager {
         return new ArrayList<>(commands.keySet());
     }
 
+    private static final String PREFIX_KEY = "command.prefix";
+
     public String getPrefix() {
-        return ConfigManager.INSTANCE.get("command.prefix", ".");
+        return ModuleConfigStore.INSTANCE.getGlobal(PREFIX_KEY, ".");
     }
 
     public void setPrefix(String prefix) {
-        ConfigManager.INSTANCE.set("command.prefix", prefix);
-        ConfigManager.INSTANCE.save(); // 立刻落盘，崩溃/强退也不会丢
+        ModuleConfigStore.INSTANCE.setGlobal(PREFIX_KEY, new JsonPrimitive(prefix));
     }
 
     /** 是否是一条客户端指令（用于聊天历史过滤、发包拦截、补全与提示）。 */

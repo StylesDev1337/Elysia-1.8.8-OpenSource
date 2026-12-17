@@ -733,6 +733,11 @@ public class EntityRenderer implements IResourceManagerReloadListener
     /**
      * sets up player's eye (or camera in third person mode)
      */
+    /** Motion Camera 平滑后的相机坐标（移植自 Aluminium）。 */
+    public double prevRenderX = 0.0D;
+    public double prevRenderY = 0.0D;
+    public double prevRenderZ = 0.0D;
+
     private void orientCamera(float partialTicks)
     {
         Entity entity = this.mc.getRenderViewEntity();
@@ -740,6 +745,12 @@ public class EntityRenderer implements IResourceManagerReloadListener
         double d0 = entity.prevPosX + (entity.posX - entity.prevPosX) * (double)partialTicks;
         double d1 = entity.prevPosY + (entity.posY - entity.prevPosY) * (double)partialTicks + (double)f;
         double d2 = entity.prevPosZ + (entity.posZ - entity.prevPosZ) * (double)partialTicks;
+
+        dev.elysia.client.module.impl.render.Camera cameraModule = dev.elysia.client.module.impl.render.Camera.INSTANCE;
+        double motionFactor = cameraModule.motionInterpolation.getValue();
+        prevRenderX = prevRenderX + (d0 - prevRenderX) * motionFactor;
+        prevRenderY = prevRenderY + (d1 - prevRenderY) * motionFactor;
+        prevRenderZ = prevRenderZ + (d2 - prevRenderZ) * motionFactor;
 
         if (entity instanceof EntityLivingBase && ((EntityLivingBase)entity).isPlayerSleeping())
         {
@@ -819,6 +830,19 @@ public class EntityRenderer implements IResourceManagerReloadListener
                 GlStateManager.translate(0.0F, 0.0F, (float)(-d3));
                 GlStateManager.rotate(f1 - entity.rotationYaw, 0.0F, 1.0F, 0.0F);
                 GlStateManager.rotate(f2 - entity.rotationPitch, 1.0F, 0.0F, 0.0F);
+
+                if (cameraModule.isEnabled())
+                {
+                    // Motion Camera：把平滑后的相机与真实相机的位置差按玩家朝向旋转后加回去
+                    GlStateManager.rotate(entity.rotationYaw, 0.0F, 1.0F, 0.0F);
+
+                    if (cameraModule.motion.getValue())
+                    {
+                        GlStateManager.translate(prevRenderX - d0, d1 - prevRenderY, prevRenderZ - d2);
+                    }
+
+                    GlStateManager.rotate(-entity.rotationYaw, 0.0F, 1.0F, 0.0F);
+                }
             }
         }
         else
@@ -1926,6 +1950,8 @@ public class EntityRenderer implements IResourceManagerReloadListener
             this.mc.mcProfiler.endStartSection("forge_render_last");
             Reflector.callVoid(Reflector.ForgeHooksClient_dispatchRenderLast, new Object[] {renderglobal, Float.valueOf(partialTicks)});
         }
+
+        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.RenderWorldLastEvent(partialTicks));
 
         this.mc.mcProfiler.endStartSection("hand");
         boolean flag2 = ReflectorForge.renderFirstPersonHand(this.mc.renderGlobal, partialTicks, pass);

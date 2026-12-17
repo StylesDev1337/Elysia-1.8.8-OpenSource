@@ -1,11 +1,14 @@
 package dev.elysia.client.module.impl.render.arraylist;
 
+import cc.polyfrost.oneconfig.internal.assets.SVGs;
+import cc.polyfrost.oneconfig.renderer.asset.SVG;
 import dev.elysia.client.event.events.Render2DEvent;
+import dev.elysia.client.module.Category;
 import dev.elysia.client.module.Module;
 import dev.elysia.client.module.ModuleManager;
 import dev.elysia.client.module.impl.render.HUD;
-import dev.elysia.client.nvg.font.Font;
-import dev.elysia.client.nvg.font.Fonts;
+import cc.polyfrost.oneconfig.renderer.font.Font;
+import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 
 import java.awt.Color;
@@ -33,18 +36,25 @@ public final class ArraylistRenderer {
     private static final float SLIDE_SPEED = 14f;
     private static final float GAP_SPEED = 9f;
 
-    /** 距屏幕右 / 上的留白 */
+    /**
+     * 距屏幕右 / 上的留白
+     */
     private static final float MARGIN_RIGHT = 6f;
     private static final float MARGIN_TOP = 6f;
 
-    /** 卡片内边距 */
+    /**
+     * 卡片内边距
+     */
     private static final float PAD_X = 8f;
     private static final float CARD_EXTRA = 4f;
 
     private static final List<Entry> entries = new ArrayList<>();
     private static final List<Entry> visible = new ArrayList<>();
 
-    private ArraylistRenderer() {}
+    private static final float SEG_GAP = 2f;
+
+    private ArraylistRenderer() {
+    }
 
     // ============================================================
     //  入口
@@ -100,14 +110,19 @@ public final class ArraylistRenderer {
         for (Module m : all) {
             boolean found = false;
             for (Entry entry : entries) {
-                if (entry.module == m) { found = true; break; }
+                if (entry.module == m) {
+                    found = true;
+                    break;
+                }
             }
             if (!found) entries.add(new Entry(m));
         }
         entries.removeIf(entry -> !all.contains(entry.module));
     }
 
-    /** 字体：McFont 优先（兼容旧开关），否则用下拉选择的等宽/比例字体。 */
+    /**
+     * 字体：McFont 优先（兼容旧开关），否则用下拉选择的等宽/比例字体。
+     */
     private static Font pickFont(HUD cfg) {
         if (cfg.mcFont.getValue()) return Fonts.MINECRAFT_REGULAR;
         String selected = cfg.arrayFont.getSelected();
@@ -116,7 +131,9 @@ public final class ArraylistRenderer {
         return Fonts.MONO;
     }
 
-    /** 0 = 左竖条，1 = 右竖条，2 = 无 */
+    /**
+     * 0 = 左竖条，1 = 右竖条，2 = 无
+     */
     private static int barMode(HUD cfg) {
         String selected = cfg.arrayBar.getSelected();
         if ("Left".equals(selected)) return 0;
@@ -133,6 +150,27 @@ public final class ArraylistRenderer {
         return Color.HSBtoRGB(hue, 0.68f, 1f) | 0xFF000000;
     }
 
+    /**
+     * 按模块分类取分类 SVG；MOVEMENT 没有专用图标，用 MISC 代替。
+     */
+    private static SVG svgFor(Category category) {
+        if (category == null) return null;
+        switch (category) {
+            case COMBAT:
+                return SVGs.COMBAT;
+            case MOVEMENT:
+                return SVGs.MISC;
+            case PLAYER:
+                return SVGs.PLAYER;
+            case RENDER:
+                return SVGs.RENDER;
+            case MISC:
+                return SVGs.MISC;
+            default:
+                return SVGs.MISC;
+        }
+    }
+
     // ============================================================
     //  单行
     // ============================================================
@@ -143,7 +181,9 @@ public final class ArraylistRenderer {
         String text = "";
         float width;
 
-        Entry(Module module) { this.module = module; }
+        Entry(Module module) {
+            this.module = module;
+        }
 
         void updateText(float fontSize, Font font, boolean lower) {
             String name = lower ? module.getName().toLowerCase() : module.getName();
@@ -158,29 +198,52 @@ public final class ArraylistRenderer {
 
         void render(float right, float rowY, float rowH, float progress,
                     int color, Font font, float fontSize, int barMode, HUD cfg) {
-            // 从屏幕右侧滑入：progress=0 时整行在右边缘外
-            float slide = (width + PAD_X + 4f) * (1f - progress);
-            float textX = right - width + slide;
-            float cardLeft = textX - PAD_X;
-            float cardRight = right + CARD_EXTRA;
-
-            float textH = RenderUtil.getStringHeight(fontSize);
-            float textY = rowY + (rowH - textH) / 2f;
+            // 整行宽 = 图标底 + 间隙 + 文字宽 + 左右 padding
+            float iconBox = rowH - 2f;
+            float totalW = iconBox + SEG_GAP + width + PAD_X * 2f;
+            float slide = (totalW + 4f) * (1f - progress);
             float alpha = Math.max(0f, Math.min(1f, progress));
 
-            // 1) 半透明卡片背景（左侧圆角，右侧直角贴边）
+            // 文字底右边贴屏边（CARD_EXTRA 让右圆角不露白边），左边随 slide 滑入
+            float textBoxRight = right + CARD_EXTRA;
+            float textBoxLeft = textBoxRight - (width + PAD_X * 2f) + slide;
+            float textBoxY = rowY - 0.5f;
+            float textBoxH = rowH + 1f;
+
+            // 图标底：在文字底左侧，跟着 slide
+            float iconBoxX = textBoxLeft - SEG_GAP - iconBox;
+            float iconBoxY = rowY + 1f;
+
+            // 1) 图标底（单独背景，圆角，左侧圆右侧直角贴文字底）
             if (cfg.arrayBackground.isEnabled()) {
-                float bgY = rowY - 0.5f;
-                float bgH = rowH + 1f;
                 RenderUtil.drawRoundedRectVaried(
-                        cardLeft, bgY, cardRight - cardLeft, bgH,
+                        iconBoxX, iconBoxY, iconBox, iconBox,
                         RenderUtil.withAlpha(0x990B0B10, alpha),
                         3f, 0f, 0f, 3f);
             }
 
-            // 2) 彩色竖条（柔光 + 实色）
+            // 2) 图标底里的分类 SVG
+            SVG icon = svgFor(module.getCategory());
+            if (icon != null) {
+                float svgSize = iconBox * 0.62f;
+                RenderUtil.drawSvg(icon,
+                        iconBoxX + (iconBox - svgSize) / 2f,
+                        iconBoxY + (iconBox - svgSize) / 2f,
+                        svgSize, svgSize,
+                        RenderUtil.withAlpha(color, alpha));
+            }
+
+            // 3) 文字底（单独背景，左侧直角贴图标底，右侧圆角贴屏边）
+            if (cfg.arrayBackground.isEnabled()) {
+                RenderUtil.drawRoundedRectVaried(
+                        textBoxLeft, textBoxY, textBoxRight - textBoxLeft, textBoxH,
+                        RenderUtil.withAlpha(0x990B0B10, alpha),
+                        0f, 3f, 3f, 0f);
+            }
+
+            // 4) 彩色竖条
             if (barMode != 2) {
-                float bx = barMode == 0 ? cardLeft + 1.5f : right - 1f;
+                float bx = barMode == 0 ? iconBoxX + 1.5f : textBoxRight - 1f;
                 float barH = Math.max(4f, rowH - 6f);
                 float barY = rowY + (rowH - barH) / 2f;
                 RenderUtil.drawRoundedRect(
@@ -191,74 +254,88 @@ public final class ArraylistRenderer {
                         RenderUtil.withAlpha(color, alpha));
             }
 
-            // 3) 文字
-            float textOffset = barMode == 0 ? 3f : (barMode == 2 ? 2f : 3f);
-            RenderUtil.drawString(text, textX - textOffset, textY,
+            // 5) 文字（在文字底里，左侧 padding 后开始）
+            float textX = textBoxLeft + PAD_X;
+            float textH = RenderUtil.getStringHeight(fontSize);
+            float textY = rowY + (rowH - textH) / 2f;
+            RenderUtil.drawString(text, textX, textY,
                     RenderUtil.withAlpha(color, alpha), fontSize, font, false);
         }
-    }
+        // ============================================================
+        //  动画
+        // ============================================================
 
-    // ============================================================
-    //  动画
-    // ============================================================
+        private static final class Spring {
+            private final double rate;
+            private double value;
+            private double velocity;
+            private double target;
+            private long last = -1L;
 
-    private static final class Spring {
-        private final double rate;
-        private double value;
-        private double velocity;
-        private double target;
-        private long last = -1L;
-
-        Spring(double rate) {
-            this.rate = rate;
-            this.value = this.target = 0d;
-        }
-
-        void to(double target, long now) {
-            if (last >= 0L && now > last) {
-                double dt = (now - last) / 1000.0;
-                double offset = value - this.target;
-                double linear = velocity + rate * offset;
-                double decay = Math.exp(-rate * dt);
-                value = this.target + (offset + linear * dt) * decay;
-                velocity = (velocity - rate * linear * dt) * decay;
+            Spring(double rate) {
+                this.rate = rate;
+                this.value = this.target = 0d;
             }
-            last = now;
-            this.target = target;
-        }
 
-        double value() { return value; }
-    }
-
-    private static final class Motion {
-        private final Spring horizontal = new Spring(SLIDE_SPEED);
-        private final Spring occupied = new Spring(GAP_SPEED);
-        private boolean enabled;
-        private float y;
-        private long changedAt = Long.MIN_VALUE / 2;
-
-        void visibility(boolean on, long now) {
-            if (enabled != on) {
-                enabled = on;
-                changedAt = now;
+            void to(double target, long now) {
+                if (last >= 0L && now > last) {
+                    double dt = (now - last) / 1000.0;
+                    double offset = value - this.target;
+                    double linear = velocity + rate * offset;
+                    double decay = Math.exp(-rate * dt);
+                    value = this.target + (offset + linear * dt) * decay;
+                    velocity = (velocity - rate * linear * dt) * decay;
+                }
+                last = now;
+                this.target = target;
             }
-            horizontal.to(on ? 1d : 0d, now);
-            // 关闭后短暂保留高度，让收起动画有位置可走
-            occupied.to(on || (now - changedAt) < 100L ? 1d : 0d, now);
+
+            double value() {
+                return value;
+            }
         }
 
-        void position(float y, long now) { this.y = y; }
+        private static final class Motion {
+            private final Spring horizontal = new Spring(SLIDE_SPEED);
+            private final Spring occupied = new Spring(GAP_SPEED);
+            private boolean enabled;
+            private float y;
+            private long changedAt = Long.MIN_VALUE / 2;
 
-        float progress() { return (float) clamp(horizontal.value(), 0d, 1d); }
-        float contribution() { return (float) clamp(occupied.value(), 0d, 1d); }
-        float y() { return y; }
+            void visibility(boolean on, long now) {
+                if (enabled != on) {
+                    enabled = on;
+                    changedAt = now;
+                }
+                horizontal.to(on ? 1d : 0d, now);
+                // 关闭后短暂保留高度，让收起动画有位置可走
+                occupied.to(on || (now - changedAt) < 100L ? 1d : 0d, now);
+            }
 
-        boolean visible() {
-            return enabled || progress() > 0.001f || contribution() > 0.001f;
-        }
+            void position(float y, long now) {
+                this.y = y;
+            }
 
-        private static double clamp(double v, double lo, double hi) {
-            return Math.max(lo, Math.min(hi, v));
+            float progress() {
+                return (float) clamp(horizontal.value(), 0d, 1d);
+            }
+
+            float contribution() {
+                return (float) clamp(occupied.value(), 0d, 1d);
+            }
+
+            float y() {
+                return y;
+            }
+
+            boolean visible() {
+                return enabled || progress() > 0.001f || contribution() > 0.001f;
+            }
+
+            private static double clamp(double v, double lo, double hi) {
+                return Math.max(lo, Math.min(hi, v));
+            }
         }
     }
+
 }

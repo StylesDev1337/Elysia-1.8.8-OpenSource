@@ -25,9 +25,9 @@ public final class TargetHudSouthside extends TargetHudStyle {
 
         TargetHudUtil.drawFace(player, x + 5f, cy + 2f, 24f);
 
-        RenderUtil.drawRoundedRect(x, cy, W, H, 3f, 0x96000000);
+        blurBackground(x, cy, W, H, 3f, 0x80000000);
         float infoY = cy + H + 2f;
-        RenderUtil.drawRoundedRect(x, infoY, W, INFO_H, 3f, 0x96000000);
+        blurBackground(x, infoY, W, INFO_H, 3f, 0x80000000);
 
         float pad = 6f;
         float fsName = 9f;

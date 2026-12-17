@@ -69,7 +69,7 @@ public class GuiIngameMenu extends GuiScreen
                 }
                 else
                 {
-                    this.mc.displayGuiScreen(new GuiMultiplayer(new MainMenu()));
+                    this.mc.displayGuiScreen(new dev.elysia.client.gui.ModernMultiplayer(new MainMenu()));
                 }
 
             case 2:

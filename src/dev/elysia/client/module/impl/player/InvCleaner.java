@@ -2,13 +2,9 @@ package dev.elysia.client.module.impl.player;
 
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.EventState;
-import dev.elysia.client.event.Priority;
 import dev.elysia.client.event.PacketType;
 import dev.elysia.client.event.events.MotionEvent;
 import dev.elysia.client.event.events.PacketEvent;
-import dev.elysia.client.event.events.Render2DEvent;
-import dev.elysia.client.gui.island.DynamicIslandManager;
-import dev.elysia.client.gui.island.DynamicIslandState;
 import dev.elysia.client.module.Category;
 import dev.elysia.client.module.Module;
 import dev.elysia.client.module.impl.combat.KillAura;
@@ -70,14 +66,29 @@ public class InvCleaner extends Module {
     private final int[] bestArmorPieces = new int[4];
     private final List<Integer> trash = new ArrayList<>();
     private final int[] bestToolSlots = new int[3];
-    private final List<Integer> gappleStackSlots = new ArrayList<>();
     private int bestSwordSlot;
     private int bestPearlSlot;
     private int bestBowSlot;
+    private int bestGappleSlot;
+    private int bestGappleCount;
 
     /** 投掷物（鸡蛋/雪球）固定第 9 格（槽位 44）。 */
     private int bestThrowableSlot = -1;
     private static final int THROWABLE_SLOT = 44;
+
+    // 排序类别（也决定槽位冲突时的优先级）
+    private static final int CAT_THROWABLE = 0;
+    private static final int CAT_SWORD = 1;
+    private static final int CAT_BOW = 2;
+    private static final int CAT_GAPPLE = 3;
+    private static final int CAT_PICK = 4;
+    private static final int CAT_AXE = 5;
+    private static final int CAT_SHOVEL = 6;
+    private static final int CAT_BLOCK = 7;
+    private static final int CAT_PEARL = 8;
+    private static final int CAT_COUNT = 9;
+    /** 每 tick 解析后的目标快捷栏槽位（36..44），-1 表示该类别本次不排序（无物品或槽位冲突）。 */
+    private final int[] targetSlots = new int[CAT_COUNT];
 
     /** 防止满包提示每 tick 刷屏。 */
     private boolean fullNotified;
@@ -86,10 +97,6 @@ public class InvCleaner extends Module {
     private int ticksSinceLastClick;
     private boolean nextTickCloseInventory;
     private final TimerUtil timer = new TimerUtil();
-
-    private boolean cleaning;
-    private int workTotal;
-    private int workRemaining;
 
     private InvCleaner() {
         super("InvManager", Category.PLAYER);
@@ -136,6 +143,7 @@ public class InvCleaner extends Module {
         if (event.getState() != EventState.PRE) return;
 
         if (!mc.thePlayer.isOnLadder() && !mc.thePlayer.isUsingItem()
+                && !isWaitingMatch()
                 && (mc.currentScreen == null || mc.currentScreen instanceof GuiChat
                 || mc.currentScreen instanceof GuiInventory || mc.currentScreen instanceof GuiIngameMenu)
                 && mc.thePlayer.openContainer == mc.thePlayer.inventoryContainer
@@ -150,8 +158,6 @@ public class InvCleaner extends Module {
             final boolean openInvMode = "OpenInv".equals(modeName);
 
             if (openInvMode != (mc.currentScreen instanceof GuiInventory)) {
-                if (this.cleaning) DynamicIslandManager.remove(DynamicIslandState.CLEANER_KEY);
-                this.cleaning = false;
                 return;
             }
 
@@ -167,8 +173,8 @@ public class InvCleaner extends Module {
                     }
 
                     if (isThrowable(stack)) {
-                        // ★ 投掷物记录最佳槽位（优先已有/数量多的），统一排到第 9 格
-                        this.bestThrowableSlot = slot;
+                        // ★ 投掷物统一排到第 9 格；固定取最小槽位保证每次扫描结果稳定
+                        if (this.bestThrowableSlot == -1) this.bestThrowableSlot = slot;
                     } else if (stack.getItem() instanceof ItemSword && InventoryUtil.isBestSword(mc.thePlayer, stack)) {
                         this.bestSwordSlot = slot;
                     } else if (stack.getItem() instanceof ItemTool && InventoryUtil.isBestTool(mc.thePlayer, stack)) {
@@ -184,9 +190,14 @@ public class InvCleaner extends Module {
                         if (slot != this.bestBowSlot)
                             this.bestBowSlot = slot;
                     } else if (stack.getItem() instanceof ItemAppleGold) {
-                        this.gappleStackSlots.add(slot);
+                        // 选数量最多的一叠；数量相同时取最小槽位，避免等量金苹果每 tick 被来回交换
+                        if (this.bestGappleSlot == -1 || stack.stackSize > this.bestGappleCount) {
+                            this.bestGappleSlot = slot;
+                            this.bestGappleCount = stack.stackSize;
+                        }
                     } else if (stack.getItem() instanceof ItemEnderPearl) {
-                        this.bestPearlSlot = slot;
+                        // 固定取最小槽位，避免多叠珍珠时目标槽位来回换
+                        if (this.bestPearlSlot == -1) this.bestPearlSlot = slot;
                     } else if (!this.trash.contains(slot) && !isValidStack(stack)) {
                         if (Arrays.stream(serverItems).anyMatch(stack.getDisplayName()::contains)) continue;
                         if (stack.getItem() instanceof ItemSkull) continue;
@@ -195,12 +206,12 @@ public class InvCleaner extends Module {
                 }
             }
 
+            this.resolveTargets();
+
             final boolean busy = !this.trash.isEmpty() || this.equipArmor(false) || this.sortItems(false);
 
             if (!busy) {
                 this.fullNotified = false;
-                if (this.cleaning) DynamicIslandManager.remove(DynamicIslandState.CLEANER_KEY);
-                this.cleaning = false;
                 if (this.nextTickCloseInventory) {
                     if (spoofMode) this.close();
                     this.nextTickCloseInventory = false;
@@ -209,15 +220,6 @@ public class InvCleaner extends Module {
                 }
                 return;
             }
-
-            final int remaining = this.trash.size() + this.armorNeededCount() + this.sortStepsEstimate();
-            if (!this.cleaning) {
-                this.cleaning = true;
-                this.workTotal = Math.max(1, remaining);
-            } else if (remaining > this.workTotal) {
-                this.workTotal = remaining;
-            }
-            this.workRemaining = remaining;
 
             final boolean justOpened = spoofMode && !this.serverOpen;
             if (spoofMode) this.open();
@@ -239,173 +241,183 @@ public class InvCleaner extends Module {
         return stack != null && (stack.getItem() instanceof ItemEgg || stack.getItem() instanceof ItemSnowball);
     }
 
-    private int armorNeededCount() {
-        int n = 0;
-        for (int i = 0; i < this.bestArmorPieces.length; i++) {
-            if (this.bestArmorPieces[i] != -1
-                    && mc.thePlayer.inventoryContainer.getSlot(i + 5).getStack() == null) {
-                n++;
-            }
-        }
-        return n;
+    private static int hotbarTarget(Slider slider) {
+        int idx = slider.getValue().intValue();
+        if (idx < 1) idx = 1;
+        if (idx > 9) idx = 9;
+        return idx + 35;
     }
 
-    private int sortStepsEstimate() {
-        int n = 0;
-
-        int goodSword = (int) this.slotWeapon.getValue().floatValue() + 35;
-        if (this.bestSwordSlot != -1 && this.bestSwordSlot != goodSword) n++;
-
-        int goodBow = (int) this.slotBow.getValue().floatValue() + 35;
-        if (this.bestBowSlot != -1 && this.bestBowSlot != goodBow) n++;
-
-        int goodGapple = (int) this.slotGapple.getValue().floatValue() + 35;
-        if (!this.gappleStackSlots.isEmpty() && this.gappleStackSlots.get(0) != goodGapple) n++;
-
-        final int[] toolTargets = {
-                (int) this.slotPick.getValue().floatValue() + 35,
-                (int) this.slotAxe.getValue().floatValue() + 35,
-                (int) this.slotShovel.getValue().floatValue() + 35};
-        for (int type = 0; type < this.bestToolSlots.length; type++) {
-            if (this.bestToolSlots[type] != -1 && this.bestToolSlots[type] != toolTargets[type]) n++;
+    private boolean categoryActive(int cat) {
+        switch (cat) {
+            case CAT_THROWABLE: return bestThrowableSlot != -1;
+            case CAT_SWORD:     return bestSwordSlot != -1;
+            case CAT_BOW:       return bestBowSlot != -1;
+            case CAT_GAPPLE:    return bestGappleSlot != -1;
+            case CAT_PICK:
+            case CAT_AXE:
+            case CAT_SHOVEL:    return bestToolSlots[cat - CAT_PICK] != -1;
+            case CAT_BLOCK:     return getMostBlocks() != -1;
+            case CAT_PEARL:     return bestPearlSlot != -1;
+            default:            return false;
         }
-
-        int goodBlock = (int) this.slotBlock.getValue().floatValue() + 35;
-        int mostBlocks = getMostBlocks();
-        if (mostBlocks != -1 && mostBlocks != goodBlock) n++;
-
-        int goodPearl = (int) this.slotPearl.getValue().floatValue() + 35;
-        if (this.bestPearlSlot != -1 && this.bestPearlSlot != goodPearl) n++;
-
-        if (this.bestThrowableSlot != -1 && this.bestThrowableSlot != THROWABLE_SLOT) n++;
-
-        return n;
-    }
-
-    @Event(Priority.HIGH)
-    public void onRender(Render2DEvent e) {
-        if (!this.cleaning || this.workTotal <= 0) {
-            return;
-        }
-
-        float progress = 1f - (this.workRemaining / (float) this.workTotal);
-        if (progress < 0f) progress = 0f;
-        if (progress > 1f) progress = 1f;
-
-        String text = (int) (progress * 100f) + "% sorted";
-        DynamicIslandManager.postCleaner(text, progress);
-    }
-
-    private boolean sortItems(final boolean moveItems) {
-        // ★ 投掷物 → 第 9 格（槽位 44）
-        if (this.bestThrowableSlot != -1 && this.bestThrowableSlot != THROWABLE_SLOT) {
-            if (moveItems) {
-                if (!tryMoveToSlot(this.bestThrowableSlot, THROWABLE_SLOT)) {
-                    this.bestThrowableSlot = -1;
-                    return true;
-                }
-                this.bestThrowableSlot = THROWABLE_SLOT;
-            }
-            return true;
-        }
-
-        int goodSwordSlot = (int) this.slotWeapon.getValue().floatValue() + 35;
-        if (this.bestSwordSlot != -1 && this.bestSwordSlot != goodSwordSlot) {
-            if (moveItems) {
-                this.putItemInSlot(goodSwordSlot, this.bestSwordSlot);
-                this.bestSwordSlot = goodSwordSlot;
-            }
-            return true;
-        }
-
-        int goodBowSlot = (int) this.slotBow.getValue().floatValue() + 35;
-        if (this.bestBowSlot != -1 && this.bestBowSlot != goodBowSlot) {
-            if (moveItems) {
-                this.putItemInSlot(goodBowSlot, this.bestBowSlot);
-                this.bestBowSlot = goodBowSlot;
-            }
-            return true;
-        }
-
-        int goodGappleSlot = (int) this.slotGapple.getValue().floatValue() + 35;
-        if (!this.gappleStackSlots.isEmpty()) {
-            this.gappleStackSlots.sort(Comparator.comparingInt(
-                    slot -> mc.thePlayer.inventoryContainer.getSlot(slot).getStack().stackSize));
-            final int bestGappleSlot = this.gappleStackSlots.get(0);
-            if (bestGappleSlot != goodGappleSlot) {
-                if (moveItems) {
-                    this.putItemInSlot(goodGappleSlot, bestGappleSlot);
-                    this.gappleStackSlots.set(0, goodGappleSlot);
-                }
-                return true;
-            }
-        }
-
-        final int[] toolSlots = {
-                slotPick.getValue().intValue() + 35,
-                slotAxe.getValue().intValue() + 35,
-                slotShovel.getValue().intValue() + 35};
-
-        for (final int toolSlot : this.bestToolSlots) {
-            if (toolSlot != -1) {
-                final int type = InventoryUtil.getToolType(mc.thePlayer.inventoryContainer.getSlot(toolSlot).getStack());
-                if (type != -1 && toolSlot != toolSlots[type]) {
-                    if (moveItems) {
-                        this.putToolsInSlot(type, toolSlots);
-                    }
-                    return true;
-                }
-            }
-        }
-
-        int goodBlockSlot = (int) this.slotBlock.getValue().floatValue() + 35;
-        int mostBlocksSlot = getMostBlocks();
-        if (mostBlocksSlot != -1 && mostBlocksSlot != goodBlockSlot) {
-            Slot dss = mc.thePlayer.inventoryContainer.getSlot(goodBlockSlot);
-            ItemStack dsis = dss.getStack();
-            if (!(dsis != null && dsis.getItem() instanceof ItemBlock
-                    && dsis.stackSize >= mc.thePlayer.inventoryContainer.getSlot(mostBlocksSlot).getStack().stackSize
-                    && Arrays.stream(serverItems).noneMatch(dsis.getDisplayName().toLowerCase()::contains))) {
-                if (moveItems) {
-                    this.putItemInSlot(goodBlockSlot, mostBlocksSlot);
-                }
-                return true;
-            }
-        }
-
-        int goodPearlSlot = (int) this.slotPearl.getValue().floatValue() + 35;
-        if (this.bestPearlSlot != -1 && this.bestPearlSlot != goodPearlSlot) {
-            if (moveItems) {
-                this.putItemInSlot(goodPearlSlot, this.bestPearlSlot);
-                this.bestPearlSlot = goodPearlSlot;
-            }
-            return true;
-        }
-        return false;
     }
 
     /**
-     * 尝试把 from 槽的物品换到 to 槽（快捷栏 36..44 之间用 SWAP_WITH_HOT_BAR_SLOT）。
-     * 返回 false 表示目标槽也是投掷物且无法合并，视为已满足。
+     * 解析每个类别的目标槽位。
+     * 多个类别被配置成同一个快捷栏槽位时按固定优先级只让优先级高的占用，
+     * 其余类别本次直接跳过——否则两个物品会互相把对方挤出目标槽，每 tick 无限对调。
      */
-    private boolean tryMoveToSlot(int from, int to) {
-        if (from == to) return true;
-        ItemStack target = mc.thePlayer.inventoryContainer.getSlot(to).getStack();
-        if (target != null && isThrowable(target)) {
-            // 目标本来就是投掷物，不用再动
-            return true;
+    private void resolveTargets() {
+        Arrays.fill(targetSlots, -1);
+        final int[] desired = {
+                THROWABLE_SLOT,
+                hotbarTarget(slotWeapon),
+                hotbarTarget(slotBow),
+                hotbarTarget(slotGapple),
+                hotbarTarget(slotPick),
+                hotbarTarget(slotAxe),
+                hotbarTarget(slotShovel),
+                hotbarTarget(slotBlock),
+                hotbarTarget(slotPearl)
+        };
+        final boolean[] claimed = new boolean[END];
+        for (int cat = 0; cat < CAT_COUNT; cat++) {
+            if (!categoryActive(cat)) continue;
+            int target = desired[cat];
+            if (target < ONLY_HOT_BAR_BEGIN || target >= END || claimed[target]) continue;
+            claimed[target] = true;
+            targetSlots[cat] = target;
         }
-        windowClick(mc, from, to - 36, ClickType.SWAP_WITH_HOT_BAR_SLOT);
-        return true;
+    }
+
+    private ItemStack getStackAt(int slot) {
+        return mc.thePlayer.inventoryContainer.getSlot(slot).getStack();
+    }
+
+    /**
+     * 真正的排序动作。每个分支在动手前先检查目标槽位：
+     * 只要目标槽里已经是同类别且品质不低于候选的物品就直接算完成，
+     * 避免两个等值物品（同数量金苹果、同等级工具、多叠珍珠等）每 tick 来回交换导致卡住。
+     */
+    private boolean sortItems(final boolean moveItems) {
+        // ★ 投掷物 → 第 9 格（槽位 44）
+        int target = targetSlots[CAT_THROWABLE];
+        if (this.bestThrowableSlot != -1 && target != -1 && this.bestThrowableSlot != target) {
+            ItemStack targetStack = getStackAt(target);
+            if (!isThrowable(targetStack)) {
+                if (moveItems) {
+                    windowClick(mc, this.bestThrowableSlot, target - 36, ClickType.SWAP_WITH_HOT_BAR_SLOT);
+                    this.bestThrowableSlot = target;
+                }
+                return true;
+            }
+        }
+
+        target = targetSlots[CAT_SWORD];
+        if (this.bestSwordSlot != -1 && target != -1 && this.bestSwordSlot != target) {
+            ItemStack src = getStackAt(this.bestSwordSlot);
+            ItemStack targetStack = getStackAt(target);
+            boolean satisfied = src != null && targetStack != null
+                    && targetStack.getItem() instanceof ItemSword
+                    && InventoryUtil.getItemDamage(targetStack) >= InventoryUtil.getItemDamage(src);
+            if (!satisfied) {
+                if (moveItems) {
+                    this.putItemInSlot(target, this.bestSwordSlot);
+                    this.bestSwordSlot = target;
+                }
+                return true;
+            }
+        }
+
+        target = targetSlots[CAT_BOW];
+        if (this.bestBowSlot != -1 && target != -1 && this.bestBowSlot != target) {
+            ItemStack src = getStackAt(this.bestBowSlot);
+            ItemStack targetStack = getStackAt(target);
+            boolean satisfied = src != null && targetStack != null
+                    && targetStack.getItem() instanceof ItemBow
+                    && InventoryUtil.getBowDamage(targetStack) >= InventoryUtil.getBowDamage(src);
+            if (!satisfied) {
+                if (moveItems) {
+                    this.putItemInSlot(target, this.bestBowSlot);
+                    this.bestBowSlot = target;
+                }
+                return true;
+            }
+        }
+
+        target = targetSlots[CAT_GAPPLE];
+        if (this.bestGappleSlot != -1 && target != -1 && this.bestGappleSlot != target) {
+            ItemStack src = getStackAt(this.bestGappleSlot);
+            ItemStack targetStack = getStackAt(target);
+            boolean satisfied = src != null && targetStack != null
+                    && targetStack.getItem() instanceof ItemAppleGold
+                    && targetStack.stackSize >= src.stackSize;
+            if (!satisfied) {
+                if (moveItems) {
+                    this.putItemInSlot(target, this.bestGappleSlot);
+                    this.bestGappleSlot = target;
+                }
+                return true;
+            }
+        }
+
+        for (int type = 0; type < bestToolSlots.length; type++) {
+            int toolSlot = this.bestToolSlots[type];
+            target = targetSlots[CAT_PICK + type];
+            if (toolSlot == -1 || target == -1 || toolSlot == target) continue;
+            ItemStack src = getStackAt(toolSlot);
+            if (src == null || !(src.getItem() instanceof ItemTool)) continue;
+            if (InventoryUtil.getToolType(src) != type) continue;
+            ItemStack targetStack = getStackAt(target);
+            boolean satisfied = targetStack != null && targetStack.getItem() instanceof ItemTool
+                    && InventoryUtil.getToolType(targetStack) == type
+                    && InventoryUtil.getToolEfficiency(targetStack) >= InventoryUtil.getToolEfficiency(src);
+            if (!satisfied) {
+                if (moveItems) {
+                    windowClick(mc, toolSlot, target - 36, ClickType.SWAP_WITH_HOT_BAR_SLOT);
+                    this.bestToolSlots[type] = target;
+                }
+                return true;
+            }
+        }
+
+        target = targetSlots[CAT_BLOCK];
+        int mostBlocksSlot = getMostBlocks();
+        if (target != -1 && mostBlocksSlot != -1 && mostBlocksSlot != target) {
+            ItemStack src = getStackAt(mostBlocksSlot);
+            ItemStack targetStack = getStackAt(target);
+            boolean satisfied = src != null && targetStack != null
+                    && targetStack.getItem() instanceof ItemBlock
+                    && targetStack.stackSize >= src.stackSize
+                    && Arrays.stream(serverItems).noneMatch(targetStack.getDisplayName().toLowerCase()::contains);
+            if (!satisfied) {
+                if (moveItems) {
+                    this.putItemInSlot(target, mostBlocksSlot);
+                }
+                return true;
+            }
+        }
+
+        target = targetSlots[CAT_PEARL];
+        if (this.bestPearlSlot != -1 && target != -1 && this.bestPearlSlot != target) {
+            ItemStack targetStack = getStackAt(target);
+            if (!(targetStack != null && targetStack.getItem() instanceof ItemEnderPearl)) {
+                if (moveItems) {
+                    this.putItemInSlot(target, this.bestPearlSlot);
+                    this.bestPearlSlot = target;
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 关闭当前容器 + 复位状态。 */
     private void closeAndReset() {
         this.close();
         this.clear();
-        this.cleaning = false;
         this.nextTickCloseInventory = false;
-        DynamicIslandManager.remove(DynamicIslandState.CLEANER_KEY);
         if (mc.thePlayer != null && mc.thePlayer.openContainer != null
                 && mc.thePlayer.openContainer != mc.thePlayer.inventoryContainer) {
             mc.thePlayer.closeScreen();
@@ -466,6 +478,10 @@ public class InvCleaner extends Module {
             return true;
         }
 
+        if (stack.getItem() == Items.bucket) {
+            return true;
+        }
+
         if (stack.getItem() instanceof ItemBlock && InventoryUtil.isStackValidToPlace(stack)) {
             return true;
         } else if (stack.getItem() instanceof ItemPotion && InventoryUtil.isBuffPotion(stack)) {
@@ -481,7 +497,6 @@ public class InvCleaner extends Module {
     protected void onEnable() {
         this.ticksSinceLastClick = 0;
         this.serverOpen = false;
-        this.cleaning = false;
         this.fullNotified = false;
     }
 
@@ -489,8 +504,6 @@ public class InvCleaner extends Module {
     protected void onDisable() {
         this.close();
         this.clear();
-        this.cleaning = false;
-        DynamicIslandManager.remove(DynamicIslandState.CLEANER_KEY);
     }
 
     private void open() {
@@ -515,9 +528,11 @@ public class InvCleaner extends Module {
         this.bestSwordSlot = -1;
         this.bestPearlSlot = -1;
         this.bestThrowableSlot = -1;
-        this.gappleStackSlots.clear();
+        this.bestGappleSlot = -1;
+        this.bestGappleCount = 0;
         Arrays.fill(this.bestArmorPieces, -1);
         Arrays.fill(this.bestToolSlots, -1);
+        Arrays.fill(this.targetSlots, -1);
     }
 
     // ============================================================
@@ -540,5 +555,46 @@ public class InvCleaner extends Module {
         this.fullNotified = true;
         this.closeAndReset();
         ChatUtil.chat("§cYour inventory is full...");
+    }
+
+    /**
+     * 检测计分板是否处于“等待/匹配中”状态：
+     * 含“开始” 且 含“玩家” 且 不含“下一事件” → 返回 true，此时不整理。
+     */
+    private static boolean isWaitingMatch() {
+        if (mc.theWorld == null || mc.thePlayer == null) return false;
+        net.minecraft.scoreboard.Scoreboard sb = mc.theWorld.getScoreboard();
+        if (sb == null) return false;
+        net.minecraft.scoreboard.ScoreObjective obj = sb.getObjectiveInDisplaySlot(1);
+        if (obj == null) return false;
+
+        boolean hasStart = false;
+        boolean hasPlayer = false;
+        boolean hasNextEvent = false;
+
+        java.util.Collection<net.minecraft.scoreboard.Score> scores = sb.getSortedScores(obj);
+        for (net.minecraft.scoreboard.Score score : scores) {
+            String playerName = score.getPlayerName();
+            if (playerName == null) continue;
+
+            // 1.8.8 里计分板行显示文本要从 Team 取 prefix + name + suffix（如果有）
+            String line = getScoreboardLine(sb, score);
+
+            if (line.contains("开始")) hasStart = true;
+            if (line.contains("玩家")) hasPlayer = true;
+            if (line.contains("下一事件")) hasNextEvent = true;
+        }
+        return hasStart && hasPlayer && !hasNextEvent;
+    }
+
+    private static String getScoreboardLine(net.minecraft.scoreboard.Scoreboard sb, net.minecraft.scoreboard.Score score) {
+        StringBuilder sbLine = new StringBuilder();
+        net.minecraft.scoreboard.Team team = sb.getPlayersTeam(score.getPlayerName());
+        if (team != null) {
+            sbLine.append(team.formatString(score.getPlayerName()));
+        } else {
+            sbLine.append(score.getPlayerName());
+        }
+        return sbLine.toString();
     }
 }

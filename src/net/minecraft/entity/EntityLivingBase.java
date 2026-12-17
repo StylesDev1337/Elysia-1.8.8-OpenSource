@@ -1322,7 +1322,26 @@ public abstract class EntityLivingBase extends Entity
      */
     private int getArmSwingAnimationEnd()
     {
-        return this.isPotionActive(Potion.digSpeed) ? 6 - (1 + this.getActivePotionEffect(Potion.digSpeed).getAmplifier()) * 1 : (this.isPotionActive(Potion.digSlowdown) ? 6 + (1 + this.getActivePotionEffect(Potion.digSlowdown).getAmplifier()) * 2 : 6);
+        int i = 6;
+
+        // Animations 模块：SwingSpeed 接入点（只影响本地玩家）
+        // 与 LiquidBounce 语义一致：speed 越大挥臂越快，默认 15 -> 7 tick
+        if (this == net.minecraft.client.Minecraft.getMinecraft().thePlayer)
+        {
+            dev.elysia.client.module.impl.render.Animations anim = dev.elysia.client.module.impl.render.Animations.INSTANCE;
+
+            if (anim.isEnabled())
+            {
+                i = 2 + (20 - anim.getSwingSpeed());
+
+                if (i < 1)
+                {
+                    i = 1; // 防止 haste 叠加时除零
+                }
+            }
+        }
+
+        return this.isPotionActive(Potion.digSpeed) ? i - (1 + this.getActivePotionEffect(Potion.digSpeed).getAmplifier()) * 1 : (this.isPotionActive(Potion.digSlowdown) ? i + (1 + this.getActivePotionEffect(Potion.digSlowdown).getAmplifier()) * 2 : i);
     }
 
     /**
@@ -2040,7 +2059,18 @@ public abstract class EntityLivingBase extends Entity
         this.moveStrafing *= 0.98F;
         this.moveForward *= 0.98F;
         this.randomYawVelocity *= 0.9F;
-        this.moveEntityWithHeading(this.moveStrafing, this.moveForward);
+        // Elysia: Clutch 冻结期间跳过移动与重力，玩家原地悬停
+        if (this instanceof net.minecraft.client.entity.EntityPlayerSP
+                && dev.elysia.client.module.impl.movement.Clutch.INSTANCE.isPlayerFrozen((net.minecraft.client.entity.EntityPlayerSP)this))
+        {
+            this.motionX = 0.0D;
+            this.motionY = 0.0D;
+            this.motionZ = 0.0D;
+        }
+        else
+        {
+            this.moveEntityWithHeading(this.moveStrafing, this.moveForward);
+        }
         this.worldObj.theProfiler.endSection();
         this.worldObj.theProfiler.startSection("push");
 

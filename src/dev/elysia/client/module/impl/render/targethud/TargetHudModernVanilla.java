@@ -1,5 +1,6 @@
 package dev.elysia.client.module.impl.render.targethud;
 
+import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
 import dev.elysia.client.nvg.render.RenderUtil;
 
 /**
@@ -16,8 +17,8 @@ public final class TargetHudModernVanilla extends TargetHudStyle {
         if (oy <= -H) return;
         float cy = y + oy;
 
-        RenderUtil.drawRoundedRect(x, cy, W, H, 8f, 0x32FFFFFF);
-        RenderUtil.drawRoundedRect(x + 1f, cy + 1f, W - 2f, H - 2f, 7f, 0x64141414);
+        blurBackground(x, cy, W, H, 8f, 0x66141414);
+        RenderUtil.drawRoundedRect(x + 1f, cy + 1f, W - 2f, H - 2f, 7f, 0x30141414);
         TargetHudUtil.drawFace(player, x + 8f, cy + 6f, 28f);
 
         String name = player != null ? player.getName() : "";
@@ -33,7 +34,7 @@ public final class TargetHudModernVanilla extends TargetHudStyle {
         RenderUtil.drawRoundedRect(barX, barY, barW, barH, 3f, 0x50000000);
         float fill = barW * healthAnimation.get();
         if (fill > 0f) {
-            RenderUtil.drawRoundedRect(barX, barY, fill, barH, 3f, TargetHudUtil.healthColor(healthPct()));
+            RenderUtil.drawGradientRoundedRect(barX, barY, fill, barH, RenderUtil.rainbowSoft(), RenderUtil.rainbowVivid(), 3f, NanoVGHelper.GradientDirection.RIGHT);
         }
     }
 }

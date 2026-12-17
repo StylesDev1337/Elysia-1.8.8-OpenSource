@@ -1,6 +1,10 @@
 # 默认忽略仓库根目录下的一切，只通过白名单放行项目源码与构建必需文件
 /*
 !/.gitignore
+!/README.md
+!/update.md
+!/release.ps1
+!/release.bat
 !/LICENSE
 !/build.gradle
 !/settings.gradle

@@ -28,7 +28,7 @@ public class ServerListEntryNormal implements GuiListExtended.IGuiListEntry
     private static final ThreadPoolExecutor field_148302_b = new ScheduledThreadPoolExecutor(5, (new ThreadFactoryBuilder()).setNameFormat("Server Pinger #%d").setDaemon(true).build());
     private static final ResourceLocation UNKNOWN_SERVER = new ResourceLocation("textures/misc/unknown_server.png");
     private static final ResourceLocation SERVER_SELECTION_BUTTONS = new ResourceLocation("textures/gui/server_selection.png");
-    private final GuiMultiplayer field_148303_c;
+    private final dev.elysia.client.gui.ModernMultiplayer field_148303_c;
     private final Minecraft mc;
     private final ServerData field_148301_e;
     private final ResourceLocation field_148306_i;
@@ -36,7 +36,7 @@ public class ServerListEntryNormal implements GuiListExtended.IGuiListEntry
     private DynamicTexture field_148305_h;
     private long field_148298_f;
 
-    protected ServerListEntryNormal(GuiMultiplayer p_i45048_1_, ServerData p_i45048_2_)
+    protected ServerListEntryNormal(dev.elysia.client.gui.ModernMultiplayer p_i45048_1_, ServerData p_i45048_2_)
     {
         this.field_148303_c = p_i45048_1_;
         this.field_148301_e = p_i45048_2_;
@@ -158,7 +158,7 @@ public class ServerListEntryNormal implements GuiListExtended.IGuiListEntry
         {
             this.field_148299_g = this.field_148301_e.getBase64EncodedIconData();
             this.prepareServerIcon();
-            this.field_148303_c.getServerList().saveServerList();
+            this.field_148303_c.getSavedServerList().saveServerList();
         }
 
         if (this.field_148305_h != null)

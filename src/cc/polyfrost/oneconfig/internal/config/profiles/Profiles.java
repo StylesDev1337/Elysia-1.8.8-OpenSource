@@ -42,7 +42,7 @@ public class Profiles {
     private static final Logger LOGGER = LogManager.getLogger("OneConfig Profiles");
     // TODO: idk what it can do
 //    public static final File nonProfileSpecificDir = new File("OneConfig/config");
-    public static final File profileDir = new File("HazelNG/configs");
+    public static final File profileDir = new File("Elysia/configs");
     private static ArrayList<String> profiles;
 
     public static String getCurrentProfile() {

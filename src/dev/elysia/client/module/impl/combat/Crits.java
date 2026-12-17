@@ -8,6 +8,8 @@ import dev.elysia.client.event.events.WorldEvent;
 import dev.elysia.client.module.Category;
 import dev.elysia.client.module.Module;
 import dev.elysia.client.module.setting.Dropdown;
+import dev.elysia.client.module.setting.Switch;
+import dev.elysia.client.util.player.ChatUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.network.play.client.C02PacketUseEntity;
@@ -35,6 +37,8 @@ public class Crits extends Module {
     public static final Crits INSTANCE = new Crits();
 
     public final Dropdown mode = new Dropdown("Mode", "Jump", "Jump", "Packet");
+    /** debug：成功打出一刀暴击时打印 "crit on <目标名>"。 */
+    public final Switch debug = new Switch("Debug", false);
 
     /** Packet 模式：攻击包已出，等待下一 tick 还原服务端 onGround。 */
     private boolean restorePending = false;
@@ -103,6 +107,7 @@ public class Crits extends Module {
         // 已经在下落：状态本来就对，什么都不用做
         if (critReady()) {
             cancelStreak = 0;
+            debugCrit(target);
             return;
         }
 
@@ -126,7 +131,13 @@ public class Crits extends Module {
             mc.getNetHandler().addToSendQueue(
                     new C03PacketPlayer.C04PacketPlayerPosition(x, y, z, false));
             restorePending = true;
+            debugCrit(target);
         }
+    }
+
+    private void debugCrit(Entity target) {
+        if (!debug.isEnabled() || target == null) return;
+        ChatUtil.info("§a[Crits] §fcrit on §e" + target.getName());
     }
 
     private void flushRestore() {

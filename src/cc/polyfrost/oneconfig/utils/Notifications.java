@@ -332,13 +332,30 @@ public final class Notifications {
             deltaTime = 0;
             return;
         }
+
+        float scale = OneConfigGui.getNotificationScaleFactor();
+        float desired = -16f;
+
+        // ★ 预糊：在 setupAndDraw（nvg 帧）之前，用 BlurRenderer 画每条通知的圆角模糊
+        //   此时不在 nvg 帧内，可以直接 GL；BlurRenderer 拍的是当前屏幕（通知还没画）
+        if (dev.elysia.client.nvg.render.BlurRenderer.isAvailable()) {
+            for (Map.Entry<Notification, Animation> entry : notifications.entrySet()) {
+                Notification n = entry.getKey();
+                float[] r = n.getBlurBounds(desired, scale, deltaTime);
+                if (r != null) {
+                    // BlurRenderer 要屏幕像素坐标（逻辑坐标 × scale）
+                    dev.elysia.client.nvg.render.BlurRenderer.render(
+                            r[0] * scale, r[1] * scale, r[2] * scale, r[3] * scale, 8f * scale);
+                }
+                desired -= r[3] + 16f;
+            }
+        }
+
         NanoVGHelper.INSTANCE.setupAndDraw((vg) -> {
             float desiredPosition = -16f;
-            float scale = OneConfigGui.getNotificationScaleFactor();
             for (Map.Entry<Notification, Animation> entry : notifications.entrySet()) {
                 Notification n = entry.getKey();
 
-                // ---- Naven 模式：检查是否该退场 ----
                 if (style == NotificationStyle.NAVEN && !n.isLeaving()) {
                     boolean progressDone = false;
                     if (n.getProgressBar() != null) {
@@ -365,6 +382,7 @@ public final class Notifications {
         });
         deltaTime = 0;
     }
+
 
     private Animation dummyAnimation;
     private static final Icon DEFAULT_ICON = new Icon(SVGs.ONECONFIG_HEAD_DARK);

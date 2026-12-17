@@ -4,13 +4,9 @@ import cc.polyfrost.oneconfig.libs.universal.UResolution;
 import dev.elysia.client.hud.ModuleHud;
 import dev.elysia.client.module.impl.combat.KillAura;
 import dev.elysia.client.module.impl.render.TargetHud;
+import dev.elysia.client.module.impl.render.targethud.TargetHudGlass;
 import dev.elysia.client.module.impl.render.targethud.TargetHudModernVanilla;
-import dev.elysia.client.module.impl.render.targethud.TargetHudMyau;
-import dev.elysia.client.module.impl.render.targethud.TargetHudNew;
-import dev.elysia.client.module.impl.render.targethud.TargetHudOld;
-import dev.elysia.client.module.impl.render.targethud.TargetHudPlus;
 import dev.elysia.client.module.impl.render.targethud.TargetHudRetro;
-import dev.elysia.client.module.impl.render.targethud.TargetHudSimple;
 import dev.elysia.client.module.impl.render.targethud.TargetHudSouthside;
 import dev.elysia.client.module.impl.render.targethud.TargetHudStyle;
 import dev.elysia.client.module.impl.render.targethud.TargetHudVanilla;
@@ -34,8 +30,8 @@ public final class TargetHudElement extends ModuleHud {
     private final TargetHud module;
     private final Map<UUID, TargetEntry> targets = new LinkedHashMap<>();
 
-    private static final long STALE_MS = 1000L;   // 目标失活后开始滑出
-    private static final long REMOVE_MS = 10000L; // 目标彻底移除
+    private static final long STALE_MS = 100L;    // 目标失活后立刻开始滑出
+    private static final long REMOVE_MS = 1400L;  // 滑出动画结束后移除
 
     public TargetHudElement(TargetHud module) {
         super(module, 4); // MIDDLE_CENTER
@@ -85,12 +81,8 @@ public final class TargetHudElement extends ModuleHud {
         VANILLA        (197.5f, 68f,   73f,  68f, true),
         RETRO          (197.5f, 62.5f, 67.5f, 50f, true),
         MODERN_VANILLA (160f,   40f,   50f,  50f, false),
-        OLD            (200f,   40f,   50f,  50f, false),
-        PLUS           (200f,   40f,   50f,  50f, false),
-        MYAU           (160f,   40f,   50f,  50f, false),
-        NEW            (280f,   88f,   100f, 88f, false),
         SOUTHSIDE      (120f,   42f,   50f,  50f, true),
-        SIMPLE         (170f,   44f,   48f,  50f, false);
+        GLASS          (205f,   54f,   60f,  54f, false);
 
         final float width;
         final float height;
@@ -110,7 +102,7 @@ public final class TargetHudElement extends ModuleHud {
     private Mode mode() {
         Mode[] modes = Mode.values();
         // 构造期间 module 还没赋值，用默认样式占位，保证初始尺寸/位置正确
-        int index = module == null ? 7 : module.mode.getValue();
+        int index = module == null ? 10 : module.mode.getValue();
         return modes[Math.max(0, Math.min(index, modes.length - 1))];
     }
 
@@ -174,6 +166,9 @@ public final class TargetHudElement extends ModuleHud {
                     offsetY += m.rowSpacing;
                 }
                 if (main) mainOffset = style.offsetAnimation.get();
+                style.originX = x;
+                style.originY = y;
+                style.hudScale = renderScale;
                 style.draw(x, y, main);
             }
 
@@ -200,24 +195,16 @@ public final class TargetHudElement extends ModuleHud {
         final TargetHudVanilla vanilla = new TargetHudVanilla();
         final TargetHudRetro retro = new TargetHudRetro();
         final TargetHudModernVanilla modernVanilla = new TargetHudModernVanilla();
-        final TargetHudOld old = new TargetHudOld();
-        final TargetHudPlus plus = new TargetHudPlus();
-        final TargetHudMyau myau = new TargetHudMyau();
-        final TargetHudNew newStyle = new TargetHudNew();
         final TargetHudSouthside southside = new TargetHudSouthside();
-        final TargetHudSimple simple = new TargetHudSimple();
+        final TargetHudGlass glass = new TargetHudGlass();
 
         void assign(AbstractClientPlayer player) {
             this.player = player;
             vanilla.player = player;
             retro.player = player;
             modernVanilla.player = player;
-            old.player = player;
-            plus.player = player;
-            myau.player = player;
-            newStyle.player = player;
             southside.player = player;
-            simple.player = player;
+            glass.player = player;
         }
 
         TargetHudStyle style(int modeOrdinal) {
@@ -225,12 +212,8 @@ public final class TargetHudElement extends ModuleHud {
                 case 0: return vanilla;
                 case 1: return retro;
                 case 2: return modernVanilla;
-                case 3: return old;
-                case 4: return plus;
-                case 5: return myau;
-                case 6: return newStyle;
-                case 7: return southside;
-                default: return simple;
+                case 3: return southside;
+                default: return glass;
             }
         }
     }

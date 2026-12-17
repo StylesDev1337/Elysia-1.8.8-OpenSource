@@ -1,29 +1,3 @@
-/*
- * This file is part of OneConfig.
- * OneConfig - Next Generation Config Library for Minecraft: Java Edition
- * Copyright (C) 2021~2023 Polyfrost.
- *   <https://polyfrost.cc> <https://github.com/Polyfrost/>
- *
- * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
- *
- *   OneConfig is licensed under the terms of version 3 of the GNU Lesser
- * General Public License as published by the Free Software Foundation, AND
- * under the Additional Terms Applicable to OneConfig, as published by Polyfrost,
- * either version 1.0 of the Additional Terms, or (at your option) any later
- * version.
- *
- *   This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * Lesser General Public License for more details.
- *
- *   You should have received a copy of the GNU Lesser General Public
- * License.  If not, see <https://www.gnu.org/licenses/>. You should
- * have also received a copy of the Additional Terms Applicable
- * to OneConfig, as published by Polyfrost. If not, see
- * <https://polyfrost.cc/legal/oneconfig/additional-terms>
- */
-
 package cc.polyfrost.oneconfig.gui;
 
 import cc.polyfrost.oneconfig.gui.animations.Animation;
@@ -42,7 +16,6 @@ import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
 import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import cc.polyfrost.oneconfig.utils.InputHandler;
 import cc.polyfrost.oneconfig.utils.color.ColorPalette;
-import cc.polyfrost.oneconfig.utils.color.ColorUtils;
 import cc.polyfrost.oneconfig.utils.gui.GuiUtils;
 
 import java.util.ArrayList;
@@ -52,19 +25,16 @@ import static cc.polyfrost.oneconfig.gui.elements.BasicButton.ALIGNMENT_LEFT;
 import static cc.polyfrost.oneconfig.gui.elements.BasicButton.SIZE_36;
 
 public class SideBar {
-    // ★ 毛玻璃按钮调色板：半透明，透出 OneConfig 的模糊背景
     private static final ColorPalette DARK_BTN = new ColorPalette(
             0x661A1A1A, 0x802A2A2A, 0x66111111);
 
     private final List<BasicButton> buttons = new ArrayList<BasicButton>() {{
         int width = 192;
         add(new BasicButton(width, SIZE_36, "Introduction", SVGs.COPYRIGHT_FILL, null, ALIGNMENT_LEFT, DARK_BTN));
-
         add(new BasicButton(width, SIZE_36, "Combat", SVGs.COMBAT, null, ALIGNMENT_LEFT, DARK_BTN));
-        add(new BasicButton(width, SIZE_36, "Misc", SVGs.MISC, null, ALIGNMENT_LEFT, DARK_BTN));
+        add(new BasicButton(width, SIZE_36, "Movement", SVGs.MISC, null, ALIGNMENT_LEFT, DARK_BTN));
         add(new BasicButton(width, SIZE_36, "Player", SVGs.PLAYER, null, ALIGNMENT_LEFT, DARK_BTN));
         add(new BasicButton(width, SIZE_36, "Render", SVGs.RENDER, null, ALIGNMENT_LEFT, DARK_BTN));
-
         add(new BasicButton(width, SIZE_36, "Preferences", SVGs.SETTINGS_02, null, ALIGNMENT_LEFT, DARK_BTN));
         add(new BasicButton(width, SIZE_36, "Configs", SVGs.CONFIGS, null, ALIGNMENT_LEFT, DARK_BTN));
     }};
@@ -90,9 +60,13 @@ public class SideBar {
         hudButton.setClickAction(() -> GuiUtils.displayScreen(new HudGui()));
         closeButton.setClickAction(GuiUtils::closeScreen);
         for (BasicButton button : buttons) {
+            button.setNoBackground(true);
             if (button.hasClickAction()) continue;
             button.disable(true);
         }
+        loginButton.setNoBackground(true);
+        hudButton.setNoBackground(true);
+        closeButton.setNoBackground(true);
     }
 
     public void draw(long vg, int x, int y, InputHandler inputHandler) {
@@ -104,34 +78,41 @@ public class SideBar {
             moveSideBar(button, false);
             break;
         }
+        float indY = -1f;
         if (moveAnimation != null) {
-            nanoVGHelper.drawRoundedRect(vg, x + 16, y + moveAnimation.get() - (sizeAnimation.get() - 36) / 2f,
-                    192, sizeAnimation.get(0), ColorUtils.setAlpha(Colors.PRIMARY_600, 140), 12);
+            indY = y + moveAnimation.get() - (sizeAnimation.get() - 36) / 2f;
             if (moveAnimation.isFinished() && sizeAnimation.isFinished()) {
                 moveAnimation = null;
                 sizeAnimation = null;
-                buttons.get(selected).setColorPalette(ColorPalette.PRIMARY);
             }
         }
 
-        // 原版排版：calcAndIncrementLn 那套恢复
         sidebarY = y + 44;
         buttons.get(0).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
-        nanoVGHelper.drawText(vg, "Modules", x + 16, calcAndIncrementLn(sidebarY + 26), Colors.WHITE_50, 12, Fonts.SEMIBOLD);
+        drawSection(vg, nanoVGHelper, x + 16, calcAndIncrementLn(sidebarY + 26), "MODULES");
         sidebarY = sidebarY - 26;
         buttons.get(1).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(2).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(3).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(4).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
-        nanoVGHelper.drawText(vg, "Personalization", x + 16, calcAndIncrementLn(sidebarY + 26), Colors.WHITE_50, 12, Fonts.SEMIBOLD);
+        drawSection(vg, nanoVGHelper, x + 16, calcAndIncrementLn(sidebarY + 26), "PERSONALIZATION");
         sidebarY = sidebarY - 26;
         buttons.get(5).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(6).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         sidebarY = 0;
 
+        nanoVGHelper.drawLine(vg, x + 20, y + 648, x + 204, y + 648, 1, OneConfigGui.STROKE);
         loginButton.draw(vg, x + 16, y + 660, inputHandler);
         hudButton.draw(vg, x + 16, y + 704, inputHandler);
         closeButton.draw(vg, x + 16, y + 748, inputHandler);
+
+        if (indY < 0f) indY = buttons.get(selected).y;
+        nanoVGHelper.drawRect(vg, x + 16, indY + 8, 3, 20, OneConfigGui.ACCENT);
+    }
+
+    private static void drawSection(long vg, NanoVGHelper h, float x, float y, String label) {
+        h.drawRoundedRect(vg, x, y + 9, 3f, 12f, OneConfigGui.ACCENT, 2f);
+        h.drawText(vg, label, x + 11, y + 12, Colors.WHITE_50, 12, Fonts.SEMIBOLD);
     }
 
     public void pageOpened(String page) {
@@ -158,7 +139,6 @@ public class SideBar {
         selected = buttons.indexOf(button);
     }
 
-    // Utils
     private int calcAndIncrementLn(int n) {
         sidebarY = n + 36;
         return sidebarY;

@@ -6,12 +6,12 @@ import net.minecraft.client.resources.I18n;
 
 public class ServerListEntryLanDetected implements GuiListExtended.IGuiListEntry
 {
-    private final GuiMultiplayer field_148292_c;
+    private final dev.elysia.client.gui.ModernMultiplayer field_148292_c;
     protected final Minecraft mc;
     protected final LanServerDetector.LanServer field_148291_b;
     private long field_148290_d = 0L;
 
-    protected ServerListEntryLanDetected(GuiMultiplayer p_i45046_1_, LanServerDetector.LanServer p_i45046_2_)
+    protected ServerListEntryLanDetected(dev.elysia.client.gui.ModernMultiplayer p_i45046_1_, LanServerDetector.LanServer p_i45046_2_)
     {
         this.field_148292_c = p_i45046_1_;
         this.field_148291_b = p_i45046_2_;
