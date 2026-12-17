@@ -1,0 +1,7 @@
+{
+  "version": "0.2.0",
+  "url": "https://example.com/elysia/Elysia-0.2.0.jar",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "size": 127084673,
+  "notes": "把这里的 url / sha256 / size / notes 换成实际发布内容。sha256 可用 PowerShell 的 Get-FileHash -Algorithm SHA256 生成。"
+}

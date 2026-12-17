@@ -1,0 +1,61 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+group = 'dev.elysia'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+javafx {
+    version = '21.0.2'
+    modules = ['javafx.controls', 'javafx.swing']
+}
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.11.0'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+application {
+    mainClass = 'dev.elysia.launcher.LauncherApp'
+    applicationName = 'ElysiaLauncher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// 开发用：把 -Delysia.launcher.* 透传给运行中的 Launcher（截图、临时数据目录等）
+tasks.named('run') {
+    ['elysia.launcher.home', 'elysia.launcher.screenshot', 'elysia.launcher.page', 'elysia.launcher.screenshot.delay'].each { key ->
+        if (System.getProperty(key) != null) systemProperty key, System.getProperty(key)
+    }
+}
+
+tasks.named('jar') {
+    manifest {
+        attributes(
+                'Main-Class': 'dev.elysia.launcher.LauncherApp',
+                'Implementation-Title': 'Elysia Launcher',
+                'Implementation-Version': project.version
+        )
+    }
+}
