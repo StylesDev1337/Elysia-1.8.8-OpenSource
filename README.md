@@ -2,6 +2,13 @@
 
 Minecraft 1.8.8 客户端源码（含反编译并修补过的 Minecraft / OptiFine / OneConfig）。
 
+## 使用方法
+
+1. 下载第一个 Release 发布的 JSON 文件
+2. 将任意版本的 jar 改名为 `Elysia.jar`
+3. 创建文件夹 `Elysia`，将这两个文件放入其中
+4. 把 `Elysia` 文件夹放到游戏目录的 `versions` 文件夹下，即可启动
+
 ## 目录结构
 
 | 路径 | 说明 |
