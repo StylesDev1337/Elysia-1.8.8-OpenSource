@@ -36,6 +36,12 @@ import static cc.polyfrost.oneconfig.internal.assets.Colors.*;
 
 public class ColorPalette {
     /**
+     * Bumped whenever theme palettes are rebuilt so {@link cc.polyfrost.oneconfig.gui.animations.ColorAnimation}
+     * re-reads colors even when hover/press state is unchanged.
+     */
+    public static volatile int themeVersion = 0;
+
+    /**
      * Always returns transparent.
      */
     public static final ColorPalette TRANSPARENT = new ColorPalette("Transparent", Colors.TRANSPARENT, Colors.TRANSPARENT, Colors.TRANSPARENT);
@@ -66,13 +72,27 @@ public class ColorPalette {
      */
     public static final ColorPalette TERTIARY_DESTRUCTIVE = new ColorPalette("Tertiary Destructive", WHITE_90, ERROR_600_80, ERROR_600_80);
 
+    /**
+     * Rebuilds shared static palettes in place from current {@link Colors} values so existing
+     * {@link cc.polyfrost.oneconfig.gui.animations.ColorAnimation} references pick up the new theme.
+     */
+    public static void applyTheme() {
+        PRIMARY.set(PRIMARY_600, PRIMARY_700, PRIMARY_700_80);
+        SECONDARY.set(Colors.GRAY_500, Colors.GRAY_400, Colors.GRAY_400_80);
+        TERTIARY.set(WHITE_80, WHITE, WHITE_80);
+        PRIMARY_DESTRUCTIVE.set(ERROR_700, ERROR_600, ERROR_600_80);
+        SECONDARY_DESTRUCTIVE.set(Colors.GRAY_500, ERROR_800, ERROR_800_80);
+        TERTIARY_DESTRUCTIVE.set(WHITE_90, ERROR_600_80, ERROR_600_80);
+        themeVersion++;
+    }
+
     private final String name;
-    private final int colorNormal;
-    private final int colorHovered;
-    private final int colorPressed;
-    private final float[] colorNormalf;
-    private final float[] colorHoveredf;
-    private final float[] colorPressedf;
+    private int colorNormal;
+    private int colorHovered;
+    private int colorPressed;
+    private float[] colorNormalf;
+    private float[] colorHoveredf;
+    private float[] colorPressedf;
 
     /**
      * <h1>Create a new ColorPalette.</h1>
@@ -164,6 +184,27 @@ public class ColorPalette {
         this.colorNormal = ColorUtils.getColor(colorNormal[0], colorNormal[1], colorNormal[2], colorNormal[3]);
         this.colorHovered = ColorUtils.getColor(colorHovered[0], colorHovered[1], colorHovered[2], colorHovered[3]);
         this.colorPressed = ColorUtils.getColor(colorPressed[0], colorPressed[1], colorPressed[2], colorPressed[3]);
+    }
+
+    /**
+     * Mutates this palette in place (used for theme switching so held references stay valid).
+     */
+    public void set(int colorNormal, int colorHovered, int colorPressed) {
+        this.colorNormal = colorNormal;
+        this.colorHovered = colorHovered;
+        this.colorPressed = colorPressed;
+        this.colorNormalf = toFloat(colorNormal);
+        this.colorHoveredf = toFloat(colorHovered);
+        this.colorPressedf = toFloat(colorPressed);
+    }
+
+    private static float[] toFloat(int argb) {
+        return new float[]{
+                ColorUtils.getRed(argb) / 255f,
+                ColorUtils.getGreen(argb) / 255f,
+                ColorUtils.getBlue(argb) / 255f,
+                ColorUtils.getAlpha(argb) / 255f
+        };
     }
 
     /**

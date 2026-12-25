@@ -38,6 +38,7 @@ public class ColorAnimation {
      * 3 = color palette changed
      */
     private int prevState = 0;
+    private int appliedThemeVersion = ColorPalette.themeVersion;
     private Animation redAnimation;
     private Animation greenAnimation;
     private Animation blueAnimation;
@@ -50,6 +51,7 @@ public class ColorAnimation {
         greenAnimation = new DummyAnimation(palette.getNormalColorf()[1]);
         blueAnimation = new DummyAnimation(palette.getNormalColorf()[2]);
         alphaAnimation = new DummyAnimation(palette.getNormalColorf()[3]);
+        appliedThemeVersion = ColorPalette.themeVersion;
     }
 
     public ColorAnimation(ColorPalette palette) {
@@ -65,12 +67,21 @@ public class ColorAnimation {
      */
     public int getColor(boolean hovered, boolean pressed) {
         int state = pressed ? 2 : hovered ? 1 : 0;
-        if (state != prevState) {
+        boolean themeChanged = appliedThemeVersion != ColorPalette.themeVersion;
+        if (state != prevState || themeChanged) {
             float[] newColors = pressed ? palette.getPressedColorf() : hovered ? palette.getHoveredColorf() : palette.getNormalColorf();
-            redAnimation = new EaseInOutQuad(duration, redAnimation.get(), newColors[0], false);
-            greenAnimation = new EaseInOutQuad(duration, greenAnimation.get(), newColors[1], false);
-            blueAnimation = new EaseInOutQuad(duration, blueAnimation.get(), newColors[2], false);
-            alphaAnimation = new EaseInOutQuad(duration, alphaAnimation.get(), newColors[3], false);
+            if (themeChanged) {
+                redAnimation = new DummyAnimation(newColors[0]);
+                greenAnimation = new DummyAnimation(newColors[1]);
+                blueAnimation = new DummyAnimation(newColors[2]);
+                alphaAnimation = new DummyAnimation(newColors[3]);
+                appliedThemeVersion = ColorPalette.themeVersion;
+            } else {
+                redAnimation = new EaseInOutQuad(duration, redAnimation.get(), newColors[0], false);
+                greenAnimation = new EaseInOutQuad(duration, greenAnimation.get(), newColors[1], false);
+                blueAnimation = new EaseInOutQuad(duration, blueAnimation.get(), newColors[2], false);
+                alphaAnimation = new EaseInOutQuad(duration, alphaAnimation.get(), newColors[3], false);
+            }
             prevState = state;
         }
         return ((int) (alphaAnimation.get() * 255) << 24) | ((int) (redAnimation.get() * 255) << 16) | ((int) (greenAnimation.get() * 255) << 8) | ((int) (blueAnimation.get() * 255));

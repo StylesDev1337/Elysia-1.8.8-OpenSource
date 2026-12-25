@@ -17,8 +17,8 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
  * Lesser General Public License for more details.
  *
- *   You should have received a copy of the GNU Lesser General Public
- * License.  If not, see <https://www.gnu.org/licenses/>. You should
+ *   You should have received a copy of the GNU Lesser General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>. You should
  * have also received a copy of the Additional Terms Applicable
  * to OneConfig, as published by Polyfrost. If not, see
  * <https://polyfrost.cc/legal/oneconfig/additional-terms>
@@ -26,29 +26,38 @@
 
 package cc.polyfrost.oneconfig.renderer.font;
 
+/**
+ * 全客户端字体表（精简后只保留 4 个字体文件）。
+ *
+ * <ul>
+ *   <li>{@link #SPACE_GROTESK_MEDIUM} —— MainMenu / HUD 正文（常规）</li>
+ *   <li>{@link #SPACE_GROTESK_BOLD}   —— 粗体（标题 / 水印 / 强调）</li>
+ *   <li>{@link #MONO}                 —— NameTag 专用等宽（JetBrains Mono Regular）</li>
+ *   <li>{@link #CJK}                  —— 中文及全局 fallback（Noto Sans SC）</li>
+ * </ul>
+ *
+ * <p>OnConfig 框架 GUI 自身仍使用 {@code assets/oneconfig/font} 下的 HarmonyOS Sans 四档
+ * （BOLD/SEMIBOLD/MEDIUM/REGULAR），这 4 个常量只给 OneConfig 界面用，客户端代码请用
+ * Space Grotesk 或 {@code RenderUtil.FONT_*}。
+ */
 public class Fonts {
+    // === OneConfig GUI 专用（assets/oneconfig/font，框架设置界面渲染用，勿删） ===
     public static final Font BOLD = new Font("inter-bold", "/assets/oneconfig/font/Bold.ttf");
     public static final Font SEMIBOLD = new Font("inter-semibold", "/assets/oneconfig/font/SemiBold.ttf");
     public static final Font MEDIUM = new Font("inter-medium", "/assets/oneconfig/font/Medium.ttf");
     public static final Font REGULAR = new Font("inter-regular", "/assets/oneconfig/font/Regular.ttf");
-    public static final Font MINECRAFT_REGULAR = new Font("mc-regular", "/client/font/Minecraft-Regular.otf");
-    public static final Font MINECRAFT_BOLD = new Font("mc-bold", "/assets/oneconfig/font/Minecraft-Bold.otf");
 
-    // === OneConfig (Hazel port): point to real HarmonyOS Sans files in assets/hazel/font/
-    // (原 southside 路径在本项目不存在，导致字体加载失败回退 Inter)
-    public static final Font WQY = new Font("wqy", "/assets/hazel/font/Regular.ttf");
-    public static final Font HMOS = new Font("hmos", "/assets/hazel/font/Regular.ttf");
-    public static final Font HMOS_SEMIBOLD = new Font("hmos-semibold", "/assets/hazel/font/SemiBold.ttf");
+    // === 客户端字体（resources/client/font/，仅 4 个文件） ===
 
-    // === Elysia 客户端字体（原先散落在 dev.elysia.client.nvg.font.Fonts，现统一到这里） ===
-    /** 兜底字体：资源缺失时其他字体会被别名到它。 */
-    public static final Font STTF = new Font("calibri", "/client/font/calibri.ttf");
-    /** JetBrains Mono Regular - 主力等宽字体，适合数字/字母对齐 */
-    public static final Font MONO = new Font("mono", "/client/font/JetBrainsMono-Regular.ttf");
-    /** JetBrains Mono Bold - 等宽粗体，适合标题/强调 */
-    public static final Font MONO_BOLD = new Font("mono-bold", "/client/font/JetBrainsMono-Bold.ttf");
-    /** Source Code Pro Regular - 备选等宽字体 */
-    public static final Font MONO_ALT = new Font("mono-alt", "/client/font/SourceCodePro-Regular.ttf");
-    /** Noto Sans SC Regular - 中文字体；FontHelperImpl 会把它挂成所有字体的 fallback。 */
+    /** 中文及全局 fallback：Noto Sans SC Regular；FontHelperImpl 会把它挂到所有字体上。 */
     public static final Font CJK = new Font("cjk", "/client/font/NotoSansSC-Regular.otf");
+
+    /** NameTag 专用等宽：JetBrains Mono Regular。 */
+    public static final Font MONO = new Font("mono", "/client/font/JetBrainsMono-Regular.ttf");
+
+    /** 常规字重：Space Grotesk Medium（MainMenu / HUD 正文 / 数值）。 */
+    public static final Font SPACE_GROTESK_MEDIUM = new Font("space-grotesk-medium", "/client/font/SpaceGrotesk-Medium.ttf");
+
+    /** 粗体：Space Grotesk Bold（水印 / 卡片标题 / 强调）。 */
+    public static final Font SPACE_GROTESK_BOLD = new Font("space-grotesk-bold", "/client/font/SpaceGrotesk-Bold.ttf");
 }

@@ -28,13 +28,14 @@ import java.util.List;
 public class ScoreboardHud extends ModuleHud {
 
     // 尺寸
-    private static final float PAD_X = 8f;
-    private static final float PAD_Y = 5f;
-    private static final float TITLE_H = 18f;
-    private static final float LINE_H = 12f;
+    // 排版（Space Grotesk：行高 1.276em / 字面略大，标题 11.5 Bold，正文 9.5 Medium，行距 13）
+    private static final float PAD_X = 9f;
+    private static final float PAD_Y = 6f;
+    private static final float TITLE_H = 19f;
+    private static final float LINE_H = 13f;
     private static final float RADIUS = 8f;
-    private static final float TITLE_FONT = 12f;
-    private static final float LINE_FONT = 10f;
+    private static final float TITLE_FONT = 11.5f;
+    private static final float LINE_FONT = 9.5f;
 
     // 颜色
     private static final int BG_COLOR = 0x59141414;        // 35% 黑
@@ -100,10 +101,10 @@ public class ScoreboardHud extends ModuleHud {
 
         // 渲染上下文（NanoVG / 字体）可能还没初始化
         try {
-            float maxW = RenderUtil.getStringWidth(title, TITLE_FONT, Fonts.STTF);
-            float lineH = RenderUtil.getTextHeight(LINE_FONT, Fonts.STTF);
+            float maxW = RenderUtil.getStringWidth(title, TITLE_FONT, Fonts.SPACE_GROTESK_BOLD);
+            float lineH = RenderUtil.getTextHeight(LINE_FONT, Fonts.SPACE_GROTESK_MEDIUM);
             for (String line : lines) {
-                float w = RenderUtil.getStringWidth(line, LINE_FONT, Fonts.STTF);
+                float w = RenderUtil.getStringWidth(line, LINE_FONT, Fonts.SPACE_GROTESK_MEDIUM);
                 if (w > maxW) maxW = w;
             }
             width = Math.max(maxW + PAD_X * 2f, 80f);
@@ -135,15 +136,15 @@ public class ScoreboardHud extends ModuleHud {
                 TITLE_COLOR, RADIUS, RADIUS, 0f, 0f);
 
         // 标题文字居中
-        float titleTextW = RenderUtil.getStringWidth(title, TITLE_FONT, Fonts.STTF);
+        float titleTextW = RenderUtil.getStringWidth(title, TITLE_FONT, Fonts.SPACE_GROTESK_BOLD);
         float titleTextX = x + (width - titleTextW) / 2f;
-        float titleTextY = y + (TITLE_H - RenderUtil.getTextHeight(TITLE_FONT, Fonts.STTF)) / 2f;
-        RenderUtil.drawStringFormatted(title, titleTextX, titleTextY, TITLE_TEXT, TITLE_FONT, false);
+        float titleTextY = y + (TITLE_H - RenderUtil.getTextHeight(TITLE_FONT, Fonts.SPACE_GROTESK_BOLD)) / 2f;
+        RenderUtil.drawStringFormatted(title, titleTextX, titleTextY, TITLE_TEXT, TITLE_FONT, false, Fonts.SPACE_GROTESK_BOLD);
 
         // 内容行
         float cursorY = y + TITLE_H + PAD_Y;
         for (String line : lines) {
-            RenderUtil.drawStringFormatted(line, x + PAD_X, cursorY, TEXT_COLOR, LINE_FONT, false);
+            RenderUtil.drawStringFormatted(line, x + PAD_X, cursorY, TEXT_COLOR, LINE_FONT, false, Fonts.SPACE_GROTESK_MEDIUM);
             cursorY += LINE_H;
         }
     }

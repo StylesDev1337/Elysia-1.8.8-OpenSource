@@ -51,6 +51,19 @@ public class Preferences extends InternalConfig {
         }
     };
 
+    public Dropdown theme = new Dropdown(
+            "Theme",
+            new String[]{"Dark", "Bright"},
+            "Color theme for OneConfig and Dynamic Island",
+            2,
+            0
+    ) {
+        @Override
+        public String subcategory() {
+            return "GUI Settings";
+        }
+    };
+
     public Switch enableCustomScale = new Switch("Use custom GUI scale", false) {
         @Override
         public String subcategory() {
@@ -324,6 +337,16 @@ public class Preferences extends InternalConfig {
         INSTANCE = this;
         initialize();
         addListener(enableBlur.getLabel(), () -> BlurHandler.INSTANCE.reloadBlur(Platform.getGuiPlatform().getCurrentScreen()));
+        addListener(theme.getLabel(), () ->
+                cc.polyfrost.oneconfig.internal.assets.Theme.set(
+                        theme.getValue() == 1
+                                ? cc.polyfrost.oneconfig.internal.assets.Theme.Mode.BRIGHT
+                                : cc.polyfrost.oneconfig.internal.assets.Theme.Mode.DARK));
+        // Apply persisted theme on load (no-op if already DARK).
+        cc.polyfrost.oneconfig.internal.assets.Theme.set(
+                theme.getValue() == 1
+                        ? cc.polyfrost.oneconfig.internal.assets.Theme.Mode.BRIGHT
+                        : cc.polyfrost.oneconfig.internal.assets.Theme.Mode.DARK);
         registerKeyBind(oneConfigKeyBind.getValue(), () -> {
             new TickDelay(() -> Platform.getGuiPlatform().setCurrentScreen(OneConfigGui.create()), 1);
         });

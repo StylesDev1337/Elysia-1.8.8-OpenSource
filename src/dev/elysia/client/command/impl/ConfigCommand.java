@@ -1,6 +1,6 @@
 package dev.elysia.client.command.impl;
 
-import cc.polyfrost.oneconfig.utils.Notifications;
+import dev.elysia.client.util.notification.NotificationManager;
 import dev.elysia.client.command.Command;
 import dev.elysia.client.command.CommandManager;
 import dev.elysia.client.config.ModuleConfigStore;
@@ -57,17 +57,17 @@ public final class ConfigCommand extends Command {
             ModuleConfigStore.LoadResult result = ModuleConfigStore.INSTANCE.loadPresetFile(args[1]);
             if (result.success) {
                 ChatUtil.info("§a" + result.message);
-                Notifications.INSTANCE.sendSuccess("Config", result.message, 4000);
+                NotificationManager.INSTANCE.sendSuccess("Config", result.message, 4000);
             } else {
                 ChatUtil.info("§c" + result.message);
-                Notifications.INSTANCE.sendWarn("Config", result.message, 5000);
+                NotificationManager.INSTANCE.sendWarn("Config", result.message, 5000);
             }
         } else if ("save".equals(sub)) {
             ModuleManager.INSTANCE.save();
             String target = ModuleConfigStore.INSTANCE.currentSaveTargetName();
             String msg = "Saved config to " + target;
             ChatUtil.info("§a" + msg);
-            Notifications.INSTANCE.sendSuccess("Config", msg, 3000);
+            NotificationManager.INSTANCE.sendSuccess("Config", msg, 3000);
         } else if ("list".equals(sub)) {
             List<String> files = ModuleConfigStore.INSTANCE.listPresetFiles();
             if (files.isEmpty()) {
@@ -79,7 +79,7 @@ public final class ConfigCommand extends Command {
             for (String f : files) ChatUtil.info("  §f- §a" + f);
             ChatUtil.info("§7Use §f" + CommandManager.INSTANCE.getPrefix() + "config load <fileName> §7to apply one.");
         } else if ("open".equals(sub)) {
-            openConfigFolder();
+            ConfigCommand.openConfigFolder();
         } else {
             ChatUtil.info("§cUnknown sub-command: §f" + args[0]);
             printUsage();
@@ -99,7 +99,7 @@ public final class ConfigCommand extends Command {
         return CommandManager.INSTANCE.getPrefix() + "config";
     }
 
-    private void openConfigFolder() {
+    public static void openConfigFolder() {
         final Path dir = ModuleConfigStore.configDir().toAbsolutePath().normalize();
         try {
             Files.createDirectories(dir);

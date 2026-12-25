@@ -1574,8 +1574,14 @@ public abstract class EntityLivingBase extends Entity
      */
     protected void jump()
     {
-        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.JumpEvent(this.getJumpUpwardsMotion()));
-        this.motionY = (double)this.getJumpUpwardsMotion();
+        dev.elysia.client.event.events.JumpEvent elysiaJump =
+                new dev.elysia.client.event.events.JumpEvent(this.getJumpUpwardsMotion());
+        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(elysiaJump);
+        if (elysiaJump.isCancelled())
+        {
+            return;
+        }
+        this.motionY = (double)elysiaJump.getMotion();
 
         if (this.isPotionActive(Potion.jump))
         {

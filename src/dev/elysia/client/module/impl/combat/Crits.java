@@ -63,6 +63,11 @@ public class Crits extends Module {
         cancelStreak = 0;
     }
 
+    @Override
+    public String getSuffix() {
+        return mode.getSelected().toString();
+    }
+
     @Event
     public void onWorld(WorldEvent e) {
         restorePending = false;

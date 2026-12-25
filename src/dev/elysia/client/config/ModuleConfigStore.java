@@ -146,20 +146,37 @@ public final class ModuleConfigStore {
     public synchronized void loadModule(Config config) {
         String key = moduleKey(config);
         JsonElement section = root().get(key);
-        if (section == null || !section.isJsonObject()) return;
-        try {
-            JsonObject merged = copyObject(section.getAsJsonObject());
-            // 把 hud.json 里对应节点合回模块节点，供 parseConfig 一起解析。
+        JsonObject merged;
+        if (section != null && section.isJsonObject()) {
             // 注意用副本：不能把 HUD 节点写回 root() 的 section，否则下次 flushModules 会把
             // HUD 配置重复写进 modules.json。
-            for (String label : hudLabels(config)) {
-                JsonElement hudNode = hud().get(label);
-                if (hudNode != null) merged.add(label, hudNode);
+            merged = copyObject(section.getAsJsonObject());
+        } else {
+            merged = new JsonObject();
+        }
+        // 把 hud.json 里对应节点合回模块节点，供 parseConfig 一起解析。
+        // 即使 modules.json 里还没有这个模块的节点（只调过 HUD 位置、模块设置从未保存过），
+        // 也要让 HUD 位置能单独恢复。
+        boolean hasHud = false;
+        for (String label : hudLabels(config)) {
+            JsonElement hudNode = hud().get(label);
+            if (hudNode != null) {
+                merged.add(label, hudNode);
+                hasHud = true;
             }
+        }
+        if (!hasHud && (section == null || !section.isJsonObject())) return;
+        try {
             Config.parseConfig(merged, config);
         } catch (Exception e) {
             System.out.println("[Elysia] failed to load module config '" + key + "': " + e);
         }
+    }
+
+    /** 该模块在 modules.json 里是否已有配置节点（用于旧配置一次性迁移的判定）。 */
+    public synchronized boolean hasModule(String moduleName) {
+        JsonElement section = root().get(moduleName);
+        return section != null && section.isJsonObject();
     }
 
     private static JsonObject copyObject(JsonObject source) {
@@ -335,6 +352,77 @@ public final class ModuleConfigStore {
         else msg.append(" -> saving to modules.json");
         System.out.println("[Elysia] " + msg);
         return new LoadResult(applied > 0 || globalApplied, applied, msg.toString());
+    }
+
+    /** 校验并规范化预设文件名；系统文件或非法路径返回 null。 */
+    private static String resolvePresetName(String rawName) {
+        if (rawName == null) return null;
+        String name = rawName.trim();
+        if (name.isEmpty() || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.contains("..")) return null;
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".json")) name = name + ".json";
+        if (NON_PRESET_FILES.contains(name.toLowerCase(Locale.ROOT))) return null;
+        return name;
+    }
+
+    /**
+     * 以当前所有模块的设置快照创建并切换到一个新预设文件。
+     * 与 {@link #loadPresetFile(String)} 使用同一套文件名校验，拒绝覆写已有文件。
+     */
+    public synchronized LoadResult createPreset(String rawName) {
+        if (rawName == null || rawName.trim().isEmpty()) {
+            return loadFail("Usage: create preset <fileName>");
+        }
+        String name = resolvePresetName(rawName);
+        Path dir = CONFIG_DIR.toAbsolutePath().normalize();
+        Path file = name == null ? null : dir.resolve(name).normalize();
+        if (file == null || file.getParent() == null || !file.getParent().equals(dir)) {
+            return loadFail("Invalid file name: " + rawName);
+        }
+        if (Files.exists(file)) {
+            return loadFail("Config file already exists: Elysia/" + name);
+        }
+        JsonObject preset = new JsonObject();
+        int saved = 0;
+        for (Module module : ModuleManager.INSTANCE.all()) {
+            try {
+                preset.add(moduleKey(module), Config.saveConfig(new JsonObject(), module));
+                saved++;
+            } catch (Exception e) {
+                System.out.println("[Elysia] failed to snapshot module '" + moduleKey(module) + "': " + e);
+            }
+        }
+        if (saved == 0) return loadFail("No module settings to save");
+        try {
+            writeAtomic(file, GSON.toJson(preset).getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            return loadFail("Failed to write Elysia/" + name + ": " + e.getMessage());
+        }
+        activePresetName = name;
+        presetRoot = preset;
+        legacyPresetModule = null;
+        String msg = "Created " + name + " with " + saved + " module(s) -> saves will go to " + name;
+        System.out.println("[Elysia] " + msg);
+        return new LoadResult(true, saved, msg);
+    }
+
+    /** 删除一个预设文件；若删除的是当前激活预设，保存目标切回 modules.json。 */
+    public synchronized boolean deletePreset(String rawName) {
+        String name = resolvePresetName(rawName);
+        Path dir = CONFIG_DIR.toAbsolutePath().normalize();
+        Path file = name == null ? null : dir.resolve(name).normalize();
+        if (file == null || file.getParent() == null || !file.getParent().equals(dir)) return false;
+        try {
+            if (!Files.deleteIfExists(file)) return false;
+        } catch (IOException e) {
+            System.out.println("[Elysia] failed to delete Elysia/" + name + ": " + e);
+            return false;
+        }
+        if (name.equalsIgnoreCase(activePresetName)) {
+            activePresetName = null;
+            presetRoot = null;
+            legacyPresetModule = null;
+        }
+        return true;
     }
 
     /**

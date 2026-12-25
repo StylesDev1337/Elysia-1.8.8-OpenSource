@@ -1,6 +1,6 @@
 package dev.elysia.client.command.impl;
 
-import cc.polyfrost.oneconfig.utils.Notifications;
+import dev.elysia.client.util.notification.NotificationManager;
 import dev.elysia.client.command.Command;
 import dev.elysia.client.command.KeyParser;
 import dev.elysia.client.module.Module;
@@ -44,20 +44,20 @@ public final class BindCommand extends Command {
             return;
         }
         if (args.length < 2) {
-            Notifications.INSTANCE.sendWarn("Usage", getUsage(), 5000);
+            NotificationManager.INSTANCE.sendWarn("Usage", getUsage(), 5000);
             ChatUtil.info("§cUsage: " + getUsage());
             ChatUtil.info(KeyParser.hint());
             return;
         }
         Module module = ModuleManager.INSTANCE.get(args[0]);
         if (module == null) {
-            Notifications.INSTANCE.sendWarn("Module not found", args[0], 5000);
+            NotificationManager.INSTANCE.sendWarn("Module not found", args[0], 5000);
             ChatUtil.info("§cModule not found: §f" + args[0]);
             return;
         }
         Integer key = KeyParser.parse(args[1]);
         if (key == null) {
-            Notifications.INSTANCE.sendWarn("Unknown key", args[1], 5000);
+            NotificationManager.INSTANCE.sendWarn("Unknown key", args[1], 5000);
             ChatUtil.info("§cUnknown key: §f" + args[1]);
             ChatUtil.info(KeyParser.hint());
             return;
@@ -65,10 +65,10 @@ public final class BindCommand extends Command {
         module.setKey(key);
         ModuleManager.INSTANCE.save();
         if (key == 0) {
-            Notifications.INSTANCE.sendInfo("Key unbound", module.getName() + "  -  none", 3000);
+            NotificationManager.INSTANCE.sendInfo("Key unbound", module.getName() + "  -  none", 3000);
             ChatUtil.info("§7" + module.getName() + " unbound.");
         } else {
-            Notifications.INSTANCE.sendSuccess("Key bound",
+            NotificationManager.INSTANCE.sendSuccess("Key bound",
                     module.getName() + "  -  " + keyName(key), 4000);
             ChatUtil.info("§a" + module.getName() + " bound to §f"
                     + keyName(key) + "§a.");

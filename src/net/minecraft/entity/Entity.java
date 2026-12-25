@@ -591,7 +591,14 @@ public abstract class Entity implements ICommandSender
      */
     public void moveEntity(double x, double y, double z)
     {
-        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.MoveEvent(x, y, z));
+        if (this instanceof net.minecraft.client.entity.EntityPlayerSP) {
+            dev.elysia.client.event.events.MoveEvent moveEvent = dev.elysia.client.ElysiaClient.INSTANCE.getEventManager()
+                    .post(new dev.elysia.client.event.events.MoveEvent(x, y, z));
+            if (moveEvent.isCancelled()) return;
+            x = moveEvent.getX();
+            y = moveEvent.getY();
+            z = moveEvent.getZ();
+        }
         if (this.noClip)
         {
             this.setEntityBoundingBox(this.getEntityBoundingBox().offset(x, y, z));
@@ -1218,7 +1225,15 @@ public abstract class Entity implements ICommandSender
      */
     public void moveFlying(float strafe, float forward, float friction)
     {
-        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.StrafeEvent(strafe, forward, friction, this.rotationYaw));
+        dev.elysia.client.event.events.StrafeEvent strafeEvent =
+                new dev.elysia.client.event.events.StrafeEvent(strafe, forward, friction, this.rotationYaw);
+        if (this instanceof net.minecraft.client.entity.EntityPlayerSP) {
+            dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(strafeEvent);
+            if (strafeEvent.isCancelled()) return;
+            strafe = strafeEvent.getStrafe();
+            forward = strafeEvent.getForward();
+            friction = strafeEvent.getFriction();
+        }
         float f = strafe * strafe + forward * forward;
 
         if (f >= 1.0E-4F)
@@ -1233,8 +1248,8 @@ public abstract class Entity implements ICommandSender
             f = friction / f;
             strafe = strafe * f;
             forward = forward * f;
-            float f1 = MathHelper.sin(this.rotationYaw * (float)Math.PI / 180.0F);
-            float f2 = MathHelper.cos(this.rotationYaw * (float)Math.PI / 180.0F);
+            float f1 = MathHelper.sin(strafeEvent.getYaw() * (float)Math.PI / 180.0F);
+            float f2 = MathHelper.cos(strafeEvent.getYaw() * (float)Math.PI / 180.0F);
             this.motionX += (double)(strafe * f2 - forward * f1);
             this.motionZ += (double)(forward * f2 + strafe * f1);
         }
@@ -2213,7 +2228,7 @@ public abstract class Entity implements ICommandSender
     /**
      * Enable or disable a entity flag, see getEntityFlag to read the know flags.
      */
-    protected void setFlag(int flag, boolean set)
+    public void setFlag(int flag, boolean set)
     {
         byte b0 = this.dataWatcher.getWatchableObjectByte(0);
 

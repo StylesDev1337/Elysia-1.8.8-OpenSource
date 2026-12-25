@@ -83,8 +83,8 @@ public final class MusicFonts {
         try {
             cjk = NanoVG.nvgFindFont(vg, Fonts.CJK.getName());
             if (cjk == -1) {
-                Fonts.STTF.toString();
-                cjk = NanoVG.nvgFindFont(vg, Fonts.STTF.getName());
+                Fonts.SPACE_GROTESK_MEDIUM.toString();
+                cjk = NanoVG.nvgFindFont(vg, Fonts.SPACE_GROTESK_MEDIUM.getName());
             }
         } catch (Throwable ignored) {
         }

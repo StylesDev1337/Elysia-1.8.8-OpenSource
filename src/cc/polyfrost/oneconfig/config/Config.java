@@ -305,6 +305,9 @@ public class Config {
                         position.anchor = Position.AnchorPosition.values()[anchor];
                         position.x = x;
                         position.y = y;
+                        // 之前这里漏了写回 WrappedValue，导致反序列化出来的 Position 被丢弃、
+                        // HUD 每次加载都退回默认位置（保存正常但重启后不生效）。
+                        casted.setValue(position);
                     }
                 }
             } else if (obj instanceof Option<?>) {

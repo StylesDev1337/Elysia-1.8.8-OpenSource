@@ -1,6 +1,6 @@
 package dev.elysia.client.command.impl;
 
-import cc.polyfrost.oneconfig.utils.Notifications;
+import dev.elysia.client.util.notification.NotificationManager;
 import dev.elysia.client.command.Command;
 import dev.elysia.client.command.CommandManager;
 import dev.elysia.client.util.player.ChatUtil;
@@ -32,12 +32,12 @@ public final class PrefixCommand extends Command {
         }
         String prefix = args[0];
         if (prefix.length() != 1) {
-            Notifications.INSTANCE.sendWarn("Invalid prefix", "Must be a single character", 5000);
+            NotificationManager.INSTANCE.sendWarn("Invalid prefix", "Must be a single character", 5000);
             ChatUtil.info("§cPrefix must be a single character.");
             return;
         }
         CommandManager.INSTANCE.setPrefix(prefix);
-        Notifications.INSTANCE.sendSuccess("Prefix changed", "Now use " + prefix + " for commands", 5000);
+        NotificationManager.INSTANCE.sendSuccess("Prefix changed", "Now use " + prefix + " for commands", 5000);
         ChatUtil.info("§aPrefix set to §f" + prefix);
     }
 

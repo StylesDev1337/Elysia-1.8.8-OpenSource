@@ -111,8 +111,8 @@ public final class Notification {
                 : this.bgColor.getColor(hovered, pressed);
         int titleColor = customText != 0 ? customText : this.titleColor.getColor(hovered, pressed);
         int messageColor = customText != 0 ? customText : this.messageColor.getColor(hovered, pressed);
-        int progressColor = customProgress != 0 ? customProgress : Colors.PRIMARY_500;
-        int trackColor = customProgress != 0 ? ColorUtils.shade(customProgress, 0.5f) : Colors.PRIMARY_800;
+        int progressColor = customProgress != 0 ? customProgress : Colors.WHITE;
+        int trackColor = customProgress != 0 ? ColorUtils.shade(customProgress, 0.5f) : Colors.WHITE_50;
 
         // ★ 50% alpha 背景（blur 已由 Notifications 在 setupAndDraw 前预糊）
         int bg50 = ColorUtils.setAlpha(bgColor, 128);
@@ -212,7 +212,7 @@ public final class Notification {
 
         // ---- 颜色 ----
         int bg = applyAlpha(navenBackgroundColor(type), alpha);
-        int textColor = applyAlpha(0xFFFFFFFF, alpha);
+        int textColor = applyAlpha(cc.polyfrost.oneconfig.internal.assets.Colors.WHITE, alpha);
         int trackColor = applyAlpha(darken(navenBackgroundColor(type), 0.55f), alpha);
 
         // ---- 画背景 ----
@@ -235,7 +235,7 @@ public final class Notification {
 
                 if (progress > 0f) {
                     renderer.drawRoundedRect(vg, barX, barY, trackW * progress, barHeight,
-                            applyAlpha(0xFFFFFFFF, alpha), barHeight / 2f);
+                            applyAlpha(cc.polyfrost.oneconfig.internal.assets.Colors.WHITE, alpha), barHeight / 2f);
                 }
             } catch (Exception ignored) {}
         }

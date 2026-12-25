@@ -1,6 +1,6 @@
 package dev.elysia.client.command.impl;
 
-import cc.polyfrost.oneconfig.utils.Notifications;
+import dev.elysia.client.util.notification.NotificationManager;
 import dev.elysia.client.command.Command;
 import dev.elysia.client.module.Module;
 import dev.elysia.client.module.ModuleManager;
@@ -27,13 +27,13 @@ public final class ToggleCommand extends Command {
     @Override
     public void execute(String label, String[] args) {
         if (args.length < 1) {
-            Notifications.INSTANCE.sendWarn("Usage", getUsage(), 5000);
+            NotificationManager.INSTANCE.sendWarn("Usage", getUsage(), 5000);
             ChatUtil.info("§cUsage: " + getUsage());
             return;
         }
         Module module = ModuleManager.INSTANCE.get(args[0]);
         if (module == null) {
-            Notifications.INSTANCE.sendWarn("Module not found", args[0], 5000);
+            NotificationManager.INSTANCE.sendWarn("Module not found", args[0], 5000);
             ChatUtil.info("§cModule not found: §f" + args[0]);
             return;
         }

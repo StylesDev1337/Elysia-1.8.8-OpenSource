@@ -16,12 +16,26 @@ public final class DynamicIslandStatus {
    public static final float RIGHT_INSET = 12.5f;
    public static final float ICON_SIZE = 10.5f;
    public static final float ICON_GAP = 3.5f;
-   public static final int FOREGROUND = 0xFFE4E1E6;
+   public static int FOREGROUND = 0xFFE4E1E6;
    /** Elysia 品牌色（原 Samsara 用薰衣草紫 0xFFBBC3FF）。 */
    public static final int ACCENT = 0xFF4A90D9;
    public static final int ONLINE = 0xFF80C810;
    public static final int PING_ORANGE = 0xFFC87D28;
    public static final int PING_RED = 0xFFCA3E2E;
+
+   /** Rebuilds idle-bar text color for the global theme. */
+   static void applyTheme() {
+      FOREGROUND = cc.polyfrost.oneconfig.internal.assets.Theme.isBright()
+            ? 0xFF1A1C1E
+            : 0xFFE4E1E6;
+   }
+
+   // idle 状态栏组件开关（真正的设置在 DynamicIsland 模块里，由 syncSettings 同步）。
+   // 品牌 "Elysia" 始终显示，不受这些开关影响。
+   public static boolean statusUser = true;
+   public static boolean statusServer = true;
+   public static boolean statusPing = true;
+   public static boolean statusFps = true;
 
    private final String username;
    private final String server;
@@ -82,36 +96,72 @@ public final class DynamicIslandStatus {
 
    public Layout layout(DynamicIslandState.TextWidth measure, float available) {
       List<Part> parts = new ArrayList<>();
+      boolean sp = singleplayer();
+      // 单人档没有 ping，「服务器」与「ping」共用 LINK 图标段。
+      boolean showUser = statusUser;
+      boolean showServer = statusServer;
+      boolean showPing = statusPing && !sp;
+      boolean showLink = showServer || showPing;
+      boolean showFps = statusFps;
+
+      float sepWidth = 2 + measure.measure("  ·  ", FONT_SIZE);
+      float iconBlock = ICON_SIZE + ICON_GAP;
+      String fpsText = Math.max(0, this.fps) + " fps";
+      String connection = sp ? "Singleplayer" : this.server;
+
+      // fixed = 除「用户名」「服务器地址」两个 label 以外的全部宽度（那两个走剩余预算截断）。
+      // 只统计真正会画出来的段落，段落数变了宽度预算要跟着变。
+      float fixed = INSET + RIGHT_INSET + iconBlock + measure.measure("Elysia", FONT_SIZE);
+      if (showUser) fixed += sepWidth + iconBlock;
+      if (showLink) {
+         fixed += sepWidth + iconBlock;
+         if (showPing) {
+            fixed += showServer
+                  ? measure.measure(pingText() + " to ", FONT_SIZE)
+                  : measure.measure(pingText(), FONT_SIZE);
+         }
+      }
+      if (showFps) fixed += sepWidth + iconBlock + measure.measure(fpsText, FONT_SIZE);
+
       // 只对真正超长的名字/地址截断，不因为外壳动画而变
-      float fixed = INSET + RIGHT_INSET + 4 * (ICON_SIZE + ICON_GAP)
-         + 3 * (2 + measure.measure("  ·  ", FONT_SIZE)) + measure.measure("Elysia", FONT_SIZE)
-         + measure.measure(Math.max(0, this.fps) + " fps", FONT_SIZE)
-         + (singleplayer() ? 0 : measure.measure(pingText() + " to ", FONT_SIZE));
-      String connection = singleplayer() ? "Singleplayer" : this.server;
       float remaining = Math.max(0, available - fixed);
-      float userWidth = measure.measure(this.username, FONT_SIZE);
-      float connectionWidth = measure.measure(connection, FONT_SIZE);
-      float userBudget = userWidth + connectionWidth <= remaining ? userWidth
-         : Math.min(userWidth, Math.max(remaining - connectionWidth, remaining * .4f));
-      String user = DynamicIslandState.fit(this.username, FONT_SIZE, userBudget, measure);
-      connection = DynamicIslandState.fit(connection, FONT_SIZE,
-         Math.max(0, remaining - measure.measure(user, FONT_SIZE)), measure);
+      String user = "";
+      if (showUser) {
+         float userWidth = measure.measure(this.username, FONT_SIZE);
+         float connectionWidth = showServer ? measure.measure(connection, FONT_SIZE) : 0;
+         float userBudget = userWidth + connectionWidth <= remaining ? userWidth
+               : Math.min(userWidth, Math.max(remaining - connectionWidth, remaining * .4f));
+         user = DynamicIslandState.fit(this.username, FONT_SIZE, userBudget, measure);
+      }
+      if (showServer) {
+         connection = DynamicIslandState.fit(connection, FONT_SIZE,
+               Math.max(0, remaining - measure.measure(user, FONT_SIZE)), measure);
+      }
+
       float x = INSET;
       x = icon(parts, Symbol.CHROME, ACCENT, x);
       x = label(parts, "Elysia", ACCENT, x, measure);
-      x = separator(parts, x, measure);
-      x = icon(parts, Symbol.USER, FOREGROUND, x);
-      x = label(parts, user, FOREGROUND, x, measure);
-      x = separator(parts, x, measure);
-      x = icon(parts, Symbol.LINK, singleplayer() ? FOREGROUND : pingColor(), x);
-      if (!singleplayer()) {
-         x = label(parts, pingText(), pingColor(), x, measure);
-         x = label(parts, " to ", FOREGROUND, x, measure);
+      if (showUser) {
+         x = separator(parts, x, measure);
+         x = icon(parts, Symbol.USER, FOREGROUND, x);
+         x = label(parts, user, FOREGROUND, x, measure);
       }
-      x = label(parts, connection, FOREGROUND, x, measure);
-      x = separator(parts, x, measure);
-      x = icon(parts, Symbol.REFRESH, FOREGROUND, x);
-      x = label(parts, Math.max(0, this.fps) + " fps", FOREGROUND, x, measure);
+      if (showLink) {
+         x = separator(parts, x, measure);
+         if (showPing) {
+            x = icon(parts, Symbol.LINK, pingColor(), x);
+            x = label(parts, pingText(), pingColor(), x, measure);
+            if (showServer) x = label(parts, " to ", FOREGROUND, x, measure);
+         } else {
+            x = icon(parts, Symbol.LINK, FOREGROUND, x);
+         }
+         if (showServer) x = label(parts, connection, FOREGROUND, x, measure);
+      }
+      if (showFps) {
+         x = separator(parts, x, measure);
+         x = icon(parts, Symbol.REFRESH, FOREGROUND, x);
+         x = label(parts, fpsText, FOREGROUND, x, measure);
+      }
       return new Layout(Collections.unmodifiableList(parts), x + RIGHT_INSET);
    }
 

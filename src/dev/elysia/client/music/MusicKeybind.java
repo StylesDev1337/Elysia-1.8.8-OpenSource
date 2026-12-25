@@ -3,7 +3,7 @@ package dev.elysia.client.music;
 import cc.polyfrost.oneconfig.config.Config;
 import cc.polyfrost.oneconfig.config.core.OneKeyBind;
 import cc.polyfrost.oneconfig.config.data.Mod;
-import cc.polyfrost.oneconfig.config.data.ModCategory;
+import dev.elysia.client.module.Category;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.input.Keyboard;
 
@@ -16,7 +16,7 @@ public class MusicKeybind extends Config {
     public static final MusicKeybind INSTANCE = new MusicKeybind();
 
     private MusicKeybind() {
-        super(new Mod("Music Player", ModCategory.Misc), "music-keybind.json", false, true);
+        super(new Mod("Music Player", Category.MISC), "music-keybind.json", false, true);
         initialize();
     }
 

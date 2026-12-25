@@ -17,6 +17,7 @@ import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import cc.polyfrost.oneconfig.utils.InputHandler;
 import cc.polyfrost.oneconfig.utils.color.ColorPalette;
 import cc.polyfrost.oneconfig.utils.gui.GuiUtils;
+import dev.elysia.client.module.Category;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,12 +26,21 @@ import static cc.polyfrost.oneconfig.gui.elements.BasicButton.ALIGNMENT_LEFT;
 import static cc.polyfrost.oneconfig.gui.elements.BasicButton.SIZE_36;
 
 public class SideBar {
-    private static final ColorPalette DARK_BTN = new ColorPalette(
+    private static ColorPalette DARK_BTN = new ColorPalette(
             0x661A1A1A, 0x802A2A2A, 0x66111111);
+
+    /** Rebuilds sidebar button palette in place for the active theme. */
+    static void applyTheme() {
+        if (cc.polyfrost.oneconfig.internal.assets.Theme.isBright()) {
+            DARK_BTN.set(0x66E8EBF0, 0x80D5DAE2, 0x66F2F4F7);
+        } else {
+            DARK_BTN.set(0x661A1A1A, 0x802A2A2A, 0x66111111);
+        }
+    }
 
     private final List<BasicButton> buttons = new ArrayList<BasicButton>() {{
         int width = 192;
-        add(new BasicButton(width, SIZE_36, "Introduction", SVGs.COPYRIGHT_FILL, null, ALIGNMENT_LEFT, DARK_BTN));
+        add(new BasicButton(width, SIZE_36, "Credits", SVGs.COPYRIGHT_FILL, null, ALIGNMENT_LEFT, DARK_BTN));
         add(new BasicButton(width, SIZE_36, "Combat", SVGs.COMBAT, null, ALIGNMENT_LEFT, DARK_BTN));
         add(new BasicButton(width, SIZE_36, "Movement", SVGs.MISC, null, ALIGNMENT_LEFT, DARK_BTN));
         add(new BasicButton(width, SIZE_36, "Player", SVGs.PLAYER, null, ALIGNMENT_LEFT, DARK_BTN));
@@ -39,7 +49,6 @@ public class SideBar {
         add(new BasicButton(width, SIZE_36, "Configs", SVGs.CONFIGS, null, ALIGNMENT_LEFT, DARK_BTN));
     }};
 
-    private final BasicButton loginButton = new BasicButton(192, SIZE_36, "Login", SVGs.LOGIN, null, ALIGNMENT_LEFT, DARK_BTN);
     private final BasicButton hudButton = new BasicButton(192, SIZE_36, "Edit HUD", SVGs.LAYOUT_ALT, null, ALIGNMENT_LEFT, DARK_BTN);
     private final BasicButton closeButton = new BasicButton(192, SIZE_36, "Close", SVGs.X_CLOSE, null, ALIGNMENT_LEFT, ColorPalette.TERTIARY_DESTRUCTIVE);
 
@@ -51,10 +60,10 @@ public class SideBar {
 
     public SideBar() {
         buttons.get(0).setClickAction(new CreditsPage());
-        for (int i = 1; i <= 4; i++) {
-            int finalI = i;
-            buttons.get(i).setClickAction(new ModsPage(finalI));
-        }
+        buttons.get(1).setClickAction(new ModsPage(Category.COMBAT));
+        buttons.get(2).setClickAction(new ModsPage(Category.MOVEMENT));
+        buttons.get(3).setClickAction(new ModsPage(Category.PLAYER));
+        buttons.get(4).setClickAction(new ModsPage(Category.RENDER));
         buttons.get(5).setClickAction(new ModConfigPage(Preferences.getInstance().mod.defaultPage, true));
         buttons.get(6).setClickAction(new ConfigsPage());
         hudButton.setClickAction(() -> GuiUtils.displayScreen(new HudGui()));
@@ -64,7 +73,6 @@ public class SideBar {
             if (button.hasClickAction()) continue;
             button.disable(true);
         }
-        loginButton.setNoBackground(true);
         hudButton.setNoBackground(true);
         closeButton.setNoBackground(true);
     }
@@ -89,22 +97,21 @@ public class SideBar {
 
         sidebarY = y + 44;
         buttons.get(0).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
-        drawSection(vg, nanoVGHelper, x + 16, calcAndIncrementLn(sidebarY + 26), "MODULES");
+        drawSection(vg, nanoVGHelper, x + 16, calcAndIncrementLn(sidebarY + 26) - 2, "MODULES");
         sidebarY = sidebarY - 26;
         buttons.get(1).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(2).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(3).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(4).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
-        drawSection(vg, nanoVGHelper, x + 16, calcAndIncrementLn(sidebarY + 26), "PERSONALIZATION");
+        drawSection(vg, nanoVGHelper, x + 16, calcAndIncrementLn(sidebarY + 26) - 2, "PERSONALIZATION");
         sidebarY = sidebarY - 26;
         buttons.get(5).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         buttons.get(6).draw(vg, x + 16, calcAndIncrementLn(sidebarY), inputHandler);
         sidebarY = 0;
 
         nanoVGHelper.drawLine(vg, x + 20, y + 648, x + 204, y + 648, 1, OneConfigGui.STROKE);
-        loginButton.draw(vg, x + 16, y + 660, inputHandler);
-        hudButton.draw(vg, x + 16, y + 704, inputHandler);
-        closeButton.draw(vg, x + 16, y + 748, inputHandler);
+        hudButton.draw(vg, x + 16, y + 660, inputHandler);
+        closeButton.draw(vg, x + 16, y + 704, inputHandler);
 
         if (indY < 0f) indY = buttons.get(selected).y;
         nanoVGHelper.drawRect(vg, x + 16, indY + 8, 3, 20, OneConfigGui.ACCENT);

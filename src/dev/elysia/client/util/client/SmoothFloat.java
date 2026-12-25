@@ -40,4 +40,15 @@ public final class SmoothFloat {
     public void set(float value) {
         this.value = value;
     }
+
+    /**
+     * 复位并清空时钟：立即跳到 value，下一次 {@link #update(float)} 的 dt 从 0 开始。
+     * 模块关闭期间不再有帧回调，last 会停留在很久以前；若只 set 不重置时钟，
+     * 重新开启的首帧 dt 会被 clamp 到 0.1s，动画几乎一帧直接跳完。
+     */
+    public void reset(float value) {
+        this.value = value;
+        this.target = value;
+        this.last = 0L;
+    }
 }

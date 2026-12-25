@@ -63,6 +63,7 @@ import cc.polyfrost.oneconfig.utils.MathUtils;
 import cc.polyfrost.oneconfig.utils.color.ColorPalette;
 import cc.polyfrost.oneconfig.utils.gui.GuiUtils;
 import cc.polyfrost.oneconfig.utils.gui.OneUIScreen;
+import dev.elysia.client.module.Category;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -75,10 +76,32 @@ public class OneConfigGui extends OneUIScreen {
     public static final int ACCENT_LIGHT = 0xFF8FB0FF;    // 强调高光
     public static final int ACCENT_DIM = 0x665B8CFF;      // 强调半透明
     public static final int ACCENT_FAINT = 0x335B8CFF;    // 强调极淡
-    public static final int GLASS_SIDEBAR = 0x66161A22;   // 侧栏玻璃（带冷色调）
-    public static final int GLASS_CONTENT = 0x4A12151B;   // 内容区玻璃
-    public static final int STROKE = 0x24FFFFFF;          // 通用描边
-    public static final int STROKE_STRONG = 0x3DFFFFFF;   // 强描边
+    public static int GLASS_SIDEBAR = 0x66161A22;   // 侧栏玻璃（带冷色调）
+    public static int GLASS_SIDEBAR_END = 0x55202835;
+    public static int GLASS_CONTENT = 0x4A12151B;   // 内容区玻璃
+    public static int GLASS_CONTENT_START = 0x51191D26;
+    public static int STROKE = 0x24FFFFFF;          // 通用描边
+    public static int STROKE_STRONG = 0x3DFFFFFF;   // 强描边
+
+    /** Rebuilds theme-dependent GUI chrome colors (glass / strokes). Accent stays blue. */
+    public static void applyTheme() {
+        if (cc.polyfrost.oneconfig.internal.assets.Theme.isBright()) {
+            GLASS_SIDEBAR = 0x66FFFFFF;
+            GLASS_SIDEBAR_END = 0x55E8ECF2;
+            GLASS_CONTENT = 0x4AF7F8FA;
+            GLASS_CONTENT_START = 0x51EDF0F5;
+            STROKE = 0x24000000;
+            STROKE_STRONG = 0x3D000000;
+        } else {
+            GLASS_SIDEBAR = 0x66161A22;
+            GLASS_SIDEBAR_END = 0x55202835;
+            GLASS_CONTENT = 0x4A12151B;
+            GLASS_CONTENT_START = 0x51191D26;
+            STROKE = 0x24FFFFFF;
+            STROKE_STRONG = 0x3DFFFFFF;
+        }
+        SideBar.applyTheme();
+    }
 
     private static final InputHandler DUMMY_HANDLER = new InputHandler();
     public static OneConfigGui INSTANCE;
@@ -124,7 +147,7 @@ public class OneConfigGui extends OneUIScreen {
     public void initScreen(int width, int height) {
         super.initScreen(width, height);
         if (currentPage == null) {
-            currentPage = new ModsPage(0);
+            currentPage = new ModsPage(Category.COMBAT);
             currentPage.parents.add(currentPage);
         }
 
@@ -143,7 +166,7 @@ public class OneConfigGui extends OneUIScreen {
                     break;
                 }
                 previousPages.clear();
-                openPage(new ModsPage(0), false, instant);
+                openPage(new ModsPage(Category.COMBAT), false, instant);
                 break;
             case 1:
                 OptionPage preferencesPage = Preferences.getInstance().mod.defaultPage;
@@ -178,7 +201,7 @@ public class OneConfigGui extends OneUIScreen {
                     break;
                 }
                 previousPages.clear();
-                openPage(new ModsPage(0), false, instant);
+                openPage(new ModsPage(Category.COMBAT), false, instant);
                 break;
         }
     }
@@ -259,7 +282,7 @@ public class OneConfigGui extends OneUIScreen {
 
         Scissor mainPanel = scissorHelper.scissor(vg, x, y, 224, 800);
         nanoVGHelper.drawGradientRoundedRect(vg, x, y, 244, 800,
-                GLASS_SIDEBAR, 0x55202835, 20f, GradientDirection.DOWN);
+                GLASS_SIDEBAR, GLASS_SIDEBAR_END, 20f, GradientDirection.DOWN);
         // 侧栏右缘强调细线
         nanoVGHelper.drawRect(vg, x + 222, y + 20, 2, 760, ACCENT_FAINT);
         scissorHelper.resetScissor(vg, mainPanel);
@@ -267,7 +290,7 @@ public class OneConfigGui extends OneUIScreen {
         // 内容面板：毛玻璃半透明黑 + 冷色渐变
         Scissor contentPanel = scissorHelper.scissor(vg, x + 224, y, 1056, 800);
         nanoVGHelper.drawGradientRoundedRect(vg, x + 224 - 20, y, 1056 + 20, 800,
-                0x51191D26, GLASS_CONTENT, 20f, GradientDirection.DOWN);
+                GLASS_CONTENT_START, GLASS_CONTENT, 20f, GradientDirection.DOWN);
         scissorHelper.resetScissor(vg, contentPanel);
 
 //        // 顶部强调条：从强调色渐隐，现代简约点缀

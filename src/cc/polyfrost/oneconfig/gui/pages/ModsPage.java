@@ -27,7 +27,6 @@
 package cc.polyfrost.oneconfig.gui.pages;
 
 import cc.polyfrost.oneconfig.config.data.Mod;
-import cc.polyfrost.oneconfig.config.data.ModCategory;
 import cc.polyfrost.oneconfig.gui.OneConfigGui;
 import cc.polyfrost.oneconfig.gui.elements.BasicButton;
 import cc.polyfrost.oneconfig.gui.elements.ModCard;
@@ -39,34 +38,22 @@ import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
 import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import cc.polyfrost.oneconfig.utils.InputHandler;
 import cc.polyfrost.oneconfig.utils.color.ColorPalette;
+import dev.elysia.client.module.Category;
 
 import java.util.ArrayList;
 
 public class ModsPage extends Page {
 
     private final ArrayList<ModCard> modCards = new ArrayList<>();
-//    private final ArrayList<BasicButton> modCategories = new ArrayList<>();
+    private final Category category;
     private int size;
     private int selected;
 
-    public ModsPage(int x) {
-        super(getModType(x).name());
+    public ModsPage(Category category) {
+        super(category.name());
+        this.category = category;
+        this.selected = category.ordinal() + 1;
         reloadMods();
-//        modCategories.add(new BasicButton(64, 32, "All", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        modCategories.add(new BasicButton(80, 32, "1", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        modCategories.add(new BasicButton(64, 32, "2", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        modCategories.add(new BasicButton(104, 32, "3", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        modCategories.add(new BasicButton(80, 32, "4", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        modCategories.add(new BasicButton(80, 32, "5", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        modCategories.add(new BasicButton(88, 32, "6", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        modCategories.add(new BasicButton(88, 32, "7", BasicButton.ALIGNMENT_CENTER, ColorPalette.SECONDARY));
-//        for (int i = 0; i < modCategories.size(); i++) {
-//            modCategories.get(i).setToggleable(true);
-//            int finalI = i;
-//            modCategories.get(i).setClickAction(() -> unselect(finalI));
-//        }
-//        modCategories.get(x).setToggled(true);
-        selected = x;
     }
 
     public void draw(long vg, int x, int y, InputHandler inputHandler) {
@@ -86,7 +73,7 @@ public class ModsPage extends Page {
         }
         size = iY - y + 135;
         if (iX == x + 16 && iY == y + 72) {
-            NanoVGHelper.INSTANCE.drawText(vg, "Looks like there is nothing here. Try another ModCategory?", x + 16, y + 72, Colors.WHITE_60, 14f, Fonts.MEDIUM);
+            NanoVGHelper.INSTANCE.drawText(vg, "Looks like there is nothing here. Try another category?", x + 16, y + 72, Colors.WHITE_60, 14f, Fonts.MEDIUM);
         }
     }
 
@@ -111,30 +98,7 @@ public class ModsPage extends Page {
 //    }
 
     private boolean inSelection(ModCard modCard) {
-        return (
-                selected == 1 && modCard.getModData().modType == ModCategory.Combat
-        ) || (
-                selected == 2 && modCard.getModData().modType == ModCategory.Misc
-        ) || (
-                selected == 3 && modCard.getModData().modType == ModCategory.Player
-        ) || (
-                selected == 4 && modCard.getModData().modType == ModCategory.Render
-        );
-    }
-
-    private static ModCategory getModType(int x) {
-        switch (x) {
-            case 1:
-                return ModCategory.Combat;
-            case 2:
-                return ModCategory.Misc;
-            case 3:
-                return ModCategory.Player;
-            case 4:
-                return ModCategory.Render;
-            default:
-                return ModCategory.Misc;
-        }
+        return modCard.getModData().modType == category;
     }
 
     public void reloadMods() {

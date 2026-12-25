@@ -37,7 +37,7 @@ public final class TargetHudUtil {
     public static final Font REGULAR = RenderUtil.FONT_REGULAR;
     /** 数值专用等宽字体：血量/护甲/百分比逐位对齐，动画时不左右跳动。 */
     public static final Font MONO = Fonts.MONO;
-    public static final Font MONO_BOLD = Fonts.MONO_BOLD;
+    public static final Font MONO_BOLD = Fonts.SPACE_GROTESK_BOLD;
 
     /** Southside Theme 主色近似值（Compact/Pill 的标题文字色）。 */
     public static final int ACCENT = 0xFF4A90D9;

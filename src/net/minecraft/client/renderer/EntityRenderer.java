@@ -1469,15 +1469,7 @@ public class EntityRenderer implements IResourceManagerReloadListener
             }
         }
 
-        // === Notifications: enqueue last so they render above ClickGui / HUD ===
-        try
-        {
-//            dev.elysia.client.notification.NotificationManager.INSTANCE.render();
-        }
-        catch (Throwable t)
-        {
-            t.printStackTrace();
-        }
+        // === Notifications: 自研 NotificationManager 由 Render2DEvent 驱动并排入 NanoVGQueue ===
 
         // === NanoVG: flush queue (GL tasks first, then one NanoVG frame) ===
         try

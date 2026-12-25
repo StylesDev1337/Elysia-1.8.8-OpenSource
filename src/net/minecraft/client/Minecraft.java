@@ -38,6 +38,7 @@ import javax.imageio.ImageIO;
 
 import dev.elysia.client.gui.MainMenu;
 import lombok.Getter;
+import lombok.Setter;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.audio.MusicTicker;
@@ -221,7 +222,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
     public int displayHeight;
     private boolean field_181541_X = false;
     @Getter
-    private Timer timer = new Timer(20.0F);
+    public Timer timer = new Timer(20.0F);
 
     /** Instance of PlayerUsageSnooper. */
     private PlayerUsageSnooper usageSnooper = new PlayerUsageSnooper("client", this, MinecraftServer.getCurrentTimeMillis());
@@ -288,6 +289,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
     /**
      * When you place a block, it's set to 6, decremented once per tick, when it's 0, you can place another block.
      */
+    @Setter
     private int rightClickDelayTimer;
     private String serverName;
     private int serverPort;
@@ -635,7 +637,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
     private void createDisplay() throws LWJGLException
     {
         Display.setResizable(true);
-        Display.setTitle("Minecraft 1.8.8");
+        Display.setTitle("Elysia Client - I love all of the client users...");
 
         try
         {

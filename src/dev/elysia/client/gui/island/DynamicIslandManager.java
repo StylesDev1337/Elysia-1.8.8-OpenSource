@@ -48,15 +48,23 @@ public final class DynamicIslandManager {
     /** 诊断总开关：JVM 加 -DElysia.island.disabled=true 可完全跳过灵动岛渲染，用于二分定位黑屏。 */
     private static final boolean DISABLED = Boolean.getBoolean("elysia.island.disabled");
 
-    /** HUD 设置界面可调：灵动岛总开关（运行时，持久化 Elysia/island.json）。 */
-    public static boolean islandEnabled = true;
-    /** HUD 设置界面可调：毛玻璃背景开关。 */
+    /**
+     * 毛玻璃背景开关（运行时镜像）：真正的设置在 DynamicIsland 模块的 Blur 开关里，
+     * 由模块的 onChange（GUI 修改）和 {@code DynamicIsland.syncSettings()}（加载配置）同步过来。
+     */
     public static boolean islandBlur = true;
+
+    /**
+     * 岛内通知开关（模块开关弹窗 / notify*）：真正的设置在 DynamicIsland 模块的
+     * Notifications 开关里，由模块的 onChange 和 {@code syncSettings()} 同步过来。
+     */
+    public static boolean notificationsEnabled = true;
 
     /** 最低优先级：让各模块的进度 post（HIGH）先执行，避免进度慢一帧。 */
     @Event(dev.elysia.client.event.Priority.LOWEST)
     public void onRender2D(Render2DEvent event) {
-        if (DISABLED || !islandEnabled) return;
+        // 总开关由 DynamicIsland 模块的启用状态决定（模块列表 / 绑定键 / .toggle）
+        if (DISABLED || !dev.elysia.client.module.impl.render.DynamicIsland.INSTANCE.isEnabled()) return;
 
         // 进入前先清掉历史错误：把「本帧其它阶段遗留的错误」和「灵动岛自己产生的」分开
         boolean preExisting = false;
@@ -165,9 +173,10 @@ public final class DynamicIslandManager {
 
     public static void saveSettings() {
         try {
-            CFG_STORE.setGlobalBoolean(K_ENABLED, islandEnabled);
-            CFG_STORE.setGlobalBoolean(K_BLUR, islandBlur);
-            CFG_STORE.setGlobalBoolean(K_TAB, TabIslandPanel.tabIslandEnabled);
+            dev.elysia.client.module.impl.render.DynamicIsland island =
+                    dev.elysia.client.module.impl.render.DynamicIsland.INSTANCE;
+            island.syncSettings();
+            island.save();
         } catch (Exception e) {
             System.err.println("[Elysia] Failed to save island settings: " + e.getMessage());
         }
@@ -176,9 +185,31 @@ public final class DynamicIslandManager {
     public static void loadSettings() {
         // 首次运行：把旧版 island.json 迁移进 modules.json 后删除
         migrateLegacy();
-        islandEnabled = CFG_STORE.getGlobalBoolean(K_ENABLED, islandEnabled);
-        islandBlur = CFG_STORE.getGlobalBoolean(K_BLUR, islandBlur);
-        TabIslandPanel.tabIslandEnabled = CFG_STORE.getGlobalBoolean(K_TAB, TabIslandPanel.tabIslandEnabled);
+
+        dev.elysia.client.module.impl.render.DynamicIsland island =
+                dev.elysia.client.module.impl.render.DynamicIsland.INSTANCE;
+
+        // 旧版灵动岛开关存在 modules.json 的 _global（island.enabled / island.blur / island.tabIsland /）。
+        // 首次升级为「灵动岛模块」时（modules.json 里还没有 DynamicIsland 节点）把这些旧值搬进模块设置，
+        // 之后一切以模块节点（modules.json → DynamicIsland）为准。
+        if (!CFG_STORE.hasModule(island.getName())) {
+            boolean legacyEnabled = CFG_STORE.getGlobalBoolean(K_ENABLED, true);
+            boolean legacyBlur = CFG_STORE.getGlobalBoolean(K_BLUR, true);
+            boolean legacyTab = CFG_STORE.getGlobalBoolean(K_TAB, true);
+            island.blur.setValue(legacyBlur);
+            island.tabIsland.setValue(legacyTab);
+            if (island.isEnabled() != legacyEnabled) {
+                island.setEnabled(legacyEnabled);
+            }
+            island.syncSettings();
+            island.save();
+        }
+        island.syncSettings();
+    }
+
+    /** 模块关闭时清空灵动岛内部状态，避免下次开启沿用旧动画/旧面板。 */
+    public static synchronized void resetState() {
+        STATE.clear();
     }
 
     @SuppressWarnings("unchecked")
@@ -273,7 +304,8 @@ public final class DynamicIslandManager {
         TabIslandPanel.IslandView tab = TabIslandPanel.instance().sample(viewportWidth);
         TitleIslandPanel.IslandView title = tab == null && TitleIslandPanel.titleIslandEnabled
                 ? TitleIslandPanel.instance().sample(viewportWidth) : null;
-        ChestIslandPanel.IslandView chest = (tab == null && title == null)
+        ChestIslandPanel.IslandView chest = (tab == null && title == null
+                && ChestIslandPanel.chestIslandEnabled)
                 ? ChestIslandPanel.activeView() : null;
 
         // 传给 STATE 的 Panel 决定外壳 morph 成什么形状：Tab 宽面板 / Title 宽面板 / 箱子网格 / 无（胶囊）。
@@ -305,7 +337,7 @@ public final class DynamicIslandManager {
 
     /** 模块开关通知（由 Module.setEnabled 自动调用）。 */
     public static synchronized void onModuleToggled(Module module) {
-        if (module == null || mc.thePlayer == null) return;
+        if (!notificationsEnabled || module == null || mc.thePlayer == null) return;
         String label = module.getName().replaceAll("(?<=[a-z])(?=[A-Z])", " ");
         STATE.post("module:" + module.getName(), "Module Toggled", label + " has been ",
                 module.isEnabled() ? "Enabled" : "Disabled",
@@ -325,15 +357,28 @@ public final class DynamicIslandManager {
     }
 
     private static void notify(String title, String description, DynamicIslandState.Icon icon, long duration) {
-        if (mc.thePlayer == null) return;
+        if (!notificationsEnabled || mc.thePlayer == null) return;
         STATE.post(icon + ":" + title + ":" + description, title, description, "", icon,
                 false, now(), duration);
     }
 
-    /** 进度面板（预留：Scaffold / 挖掘类模块可用）。 */
+    /** Scaffold BPS 进度面板（兼容旧签名，candles 已弃用传 null）。 */
+    public static synchronized void postScaffold(String detail, float progress, float[] candles) {
+        if (mc.thePlayer == null) return;
+        STATE.postScaffold(detail, progress, candles, now());
+    }
+
+    /** Scaffold BPS 波浪面板：extras = [剩余方块数, "X.X BPS", "NN% remaining"]。 */
+    public static synchronized void postScaffold(String detail, float progress, float[] candles,
+                                                 String[] extras) {
+        if (mc.thePlayer == null) return;
+        STATE.postScaffold(detail, progress, candles, extras, now());
+    }
+
+    /** 进度面板（预留：挖掘类模块可用）。 */
     public static synchronized void postProgress(String detail, float progress) {
         if (mc.thePlayer == null) return;
-        STATE.postScaffold(detail, progress, now());
+        STATE.postScaffold(detail, progress, null, now());
     }
 
     /** ChestStealer 专属进度面板（独立 key，不与 Scaffold 互相覆盖）。 */

@@ -67,7 +67,7 @@ public class FontHelperImpl implements FontHelper {
     /**
      * 给所有字体挂上中文回退字体（{@link Fonts#CJK}）。
      *
-     * <p>项目里现有的字体（JetBrains Mono / Source Code Pro / Calibri / MC）都只有拉丁字形，
+     * <p>项目里保留的拉丁字体（Space Grotesk / JetBrains Mono）只有拉丁字形，
      * 直接画中文会变成空白或方块。这里对每个已注册字体调用
      * {@code nvgAddFallbackFontId(base, cjk)}，之后用原字体画中文时 NanoVG 会自动从
      * CJK 字体里取对应字形，文本测量（nvgTextBounds）也会把回退字形的宽度算进去。
@@ -129,11 +129,11 @@ public class FontHelperImpl implements FontHelper {
 
         if (loaded == -1) {
             // Missing/broken font file: alias that font's name to the always-bundled
-            // fallback font (Fonts.STTF = calibri.ttf) so every font name still resolves
+            // fallback font (Fonts.SPACE_GROTESK_MEDIUM) so every font name still resolves
             // and text renders instead of silently disappearing. CJK glyphs come from
             // the fallback registered in registerCjkFallbacks().
             try {
-                ByteBuffer fallback = IOUtils.resourceToByteBuffer(Fonts.STTF.getFileName(), Font.class);
+                ByteBuffer fallback = IOUtils.resourceToByteBuffer(Fonts.SPACE_GROTESK_MEDIUM.getFileName(), Font.class);
                 loaded = nvgCreateFontMem(vg, font.getName(), fallback, 0);
                 font.setBuffer(fallback);
                 LOGGER.warn("Font '{}' ({}) could not be loaded, falling back to the default font",

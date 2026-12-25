@@ -4,12 +4,7 @@ import cc.polyfrost.oneconfig.libs.universal.UResolution;
 import dev.elysia.client.hud.ModuleHud;
 import dev.elysia.client.module.impl.combat.KillAura;
 import dev.elysia.client.module.impl.render.TargetHud;
-import dev.elysia.client.module.impl.render.targethud.TargetHudGlass;
-import dev.elysia.client.module.impl.render.targethud.TargetHudModernVanilla;
-import dev.elysia.client.module.impl.render.targethud.TargetHudRetro;
-import dev.elysia.client.module.impl.render.targethud.TargetHudSouthside;
-import dev.elysia.client.module.impl.render.targethud.TargetHudStyle;
-import dev.elysia.client.module.impl.render.targethud.TargetHudVanilla;
+import dev.elysia.client.module.impl.render.targethud.*;
 import dev.elysia.client.nvg.render.RenderUtil;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.entity.EntityLivingBase;
@@ -56,13 +51,26 @@ public final class TargetHudElement extends ModuleHud {
             updateEntity((AbstractClientPlayer) mc.thePlayer, now);
         }
 
+        boolean hasTarget = false;
         if (module.multipleTargets.getValue() && KillAura.INSTANCE.targets != null) {
             for (EntityLivingBase en : KillAura.INSTANCE.targets) {
+                if (en == null) continue;
                 updateEntity(en, now);
+                hasTarget = true;
             }
         }
-        updateEntity(KillAura.INSTANCE.target, now);
-        targets.values().removeIf(t -> now - t.lastUpdate > REMOVE_MS);
+        EntityLivingBase main = KillAura.INSTANCE.target;
+        if (main != null) {
+            updateEntity(main, now);
+            hasTarget = true;
+        }
+
+        // 没有任何目标：立即清除（不做滑出动画）；仅 Edit HUD 示例模式保留假目标
+        if (!hasTarget && !example) {
+            targets.clear();
+        } else {
+            targets.values().removeIf(t -> now - t.lastUpdate > REMOVE_MS);
+        }
     }
 
     private void updateEntity(EntityLivingBase entity, long now) {
@@ -82,7 +90,9 @@ public final class TargetHudElement extends ModuleHud {
         RETRO          (197.5f, 62.5f, 67.5f, 50f, true),
         MODERN_VANILLA (160f,   40f,   50f,  50f, false),
         SOUTHSIDE      (120f,   42f,   50f,  50f, true),
-        GLASS          (205f,   54f,   60f,  54f, false);
+        GLASS          (205f,   54f,   60f,  54f, false),
+        EXHI           (125f,   45f,   50f,  50f, false),
+        MYAU           (148f,   27f,   32f,  35f, false);
 
         final float width;
         final float height;
@@ -122,10 +132,19 @@ public final class TargetHudElement extends ModuleHud {
         }
         long now = System.currentTimeMillis();
         int visible = 0;
+        float maxW = m.width;
         for (TargetEntry t : targets.values()) {
-            if (now - t.lastUpdate < STALE_MS) visible++;
+            if (now - t.lastUpdate < STALE_MS) {
+                visible++;
+                // Exhi / Myau 卡片宽度随名字自适应（Exhi 含两侧 2.5 PAD）
+                if (m == Mode.EXHI) {
+                    maxW = Math.max(maxW, t.exhi.cardWidth() + 5f);
+                } else if (m == Mode.MYAU) {
+                    maxW = Math.max(maxW, t.myau.cardWidth());
+                }
+            }
         }
-        this.width = m.width;
+        this.width = maxW;
         this.height = m.height + Math.max(0, visible - 1) * m.rowSpacing;
     }
 
@@ -196,6 +215,8 @@ public final class TargetHudElement extends ModuleHud {
         final TargetHudRetro retro = new TargetHudRetro();
         final TargetHudModernVanilla modernVanilla = new TargetHudModernVanilla();
         final TargetHudSouthside southside = new TargetHudSouthside();
+        final TargetHudExhi exhi = new TargetHudExhi();
+        final TargetHudMyau myau = new TargetHudMyau();
         final TargetHudGlass glass = new TargetHudGlass();
 
         void assign(AbstractClientPlayer player) {
@@ -204,6 +225,8 @@ public final class TargetHudElement extends ModuleHud {
             retro.player = player;
             modernVanilla.player = player;
             southside.player = player;
+            exhi.player = player;
+            myau.player = player;
             glass.player = player;
         }
 
@@ -213,7 +236,10 @@ public final class TargetHudElement extends ModuleHud {
                 case 1: return retro;
                 case 2: return modernVanilla;
                 case 3: return southside;
-                default: return glass;
+                case 4: return glass;
+                case 5: return exhi;
+                case 6: return myau;
+                default: return modernVanilla;
             }
         }
     }

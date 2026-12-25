@@ -1,7 +1,14 @@
 package dev.elysia.client.event.events;
 
 import dev.elysia.client.event.CancellableEvent;
+import dev.elysia.client.util.player.MovementUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
 
+/**
+ * moveFlying 阶段的移动事件，同时承担 Tenacity 的 PlayerMoveUpdateEvent 职责：
+ * strafe / forward / friction / yaw 可写，并提供 applyMotion 用于 Hop/Dev 类速度控制。
+ */
 public class StrafeEvent extends CancellableEvent {
     private float strafe;
     private float forward;
@@ -46,6 +53,21 @@ public class StrafeEvent extends CancellableEvent {
 
     public void setYaw(float yaw) {
         this.yaw = yaw;
+    }
+
+    /** 移植自 Tenacity PlayerMoveUpdateEvent#applyMotion。 */
+    public void applyMotion(double speed, float strafeMotion) {
+        float remainder = 1F - strafeMotion;
+        EntityPlayerSP player = Minecraft.getMinecraft().thePlayer;
+        if (player == null) return;
+        strafeMotion *= 0.91F;
+        if (player.onGround) {
+            MovementUtils.setSpeed(speed);
+        } else {
+            player.motionX *= strafeMotion;
+            player.motionZ *= strafeMotion;
+            friction = (float) speed * remainder;
+        }
     }
 
     @Override

@@ -19,9 +19,9 @@ public final class DynamicIslandSurface implements DynamicIslandPainter.Surface 
 
     private final Minecraft mc = Minecraft.getMinecraft();
 
-    // 字重映射：大字号用半粗，小字号用常规
+    // 字重映射：大字号（标题/主数值）用 Bold，小字号（辅助信息）用 Medium
     private static Font fontOf(float size) {
-        return size >= 10f ? Fonts.MONO_BOLD : Fonts.MONO;
+        return size >= 14f ? Fonts.SPACE_GROTESK_BOLD : Fonts.SPACE_GROTESK_MEDIUM;
     }
 
     // ============================================================
@@ -65,6 +65,12 @@ public final class DynamicIslandSurface implements DynamicIslandPainter.Surface 
     @Override
     public void line(float x1, float y1, float x2, float y2, float stroke, int color) {
         RenderUtil.drawLine(x1, y1, x2, y2, stroke, color);
+    }
+
+    @Override
+    public void wave(float startX, float centerY, float length,
+                     float amp, float period, float stroke, int color) {
+        RenderUtil.drawWave(startX, centerY, length, amp, period, stroke, color);
     }
 
     /**

@@ -103,7 +103,7 @@ public class HudGui extends UScreen implements GuiPause {
             hud.drawAll(matrixStack, true);
             if (editingHuds.containsKey(hud)) {
                 nanoVGHelper.setupAndDraw(vg -> {
-                    nanoVGHelper.drawText(vg, position.anchor.toString(), (position.getX() + 2) * scaleFactor, (position.getY() - 6) * scaleFactor, Colors.BLACK, 10 * scaleFactor, Fonts.MINECRAFT_REGULAR);
+                    nanoVGHelper.drawText(vg, position.anchor.toString(), (position.getX() + 2) * scaleFactor, (position.getY() - 6) * scaleFactor, Colors.BLACK, 10 * scaleFactor, Fonts.SPACE_GROTESK_MEDIUM);
                 });
                 nanoVGHelper.setupAndDraw(true, vg -> nanoVGHelper.drawRect(vg, position.getX(), position.getY(), position.getWidth(), position.getHeight(), new Color(0, 128, 128, 60).getRGB()));
             }

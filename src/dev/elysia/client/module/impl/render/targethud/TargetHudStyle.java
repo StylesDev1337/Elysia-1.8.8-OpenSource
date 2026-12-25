@@ -5,6 +5,7 @@ import dev.elysia.client.nvg.NanoVGQueue;
 import dev.elysia.client.nvg.render.BlurRenderer;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.SmoothFloat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 
 /**
@@ -17,6 +18,8 @@ import net.minecraft.client.entity.AbstractClientPlayer;
  * 本地坐标变换到屏幕坐标；色层仍走 NVG（自动被 HUD Scale 缩放）。
  */
 public abstract class TargetHudStyle {
+
+    protected static final Minecraft mc = Minecraft.getMinecraft();
 
     public final SmoothFloat offsetAnimation = new SmoothFloat(0f, 20f);
     public final SmoothFloat healthAnimation = new SmoothFloat(1f, 5f);

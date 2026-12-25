@@ -17,6 +17,7 @@ import dev.elysia.client.util.player.InventoryUtil;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.inventory.GuiInventory;
+import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.*;
@@ -211,6 +212,12 @@ public class InvCleaner extends Module {
             final boolean busy = !this.trash.isEmpty() || this.equipArmor(false) || this.sortItems(false);
 
             if (!busy) {
+                // ★ 背包满且已无可整理项：关 spoof/容器并提示一次（有垃圾时先丢完再判断）。
+                //   handleInventoryFull 内部会 closeAndReset，重复调用也只提示一次。
+                if (isInventoryFull()) {
+                    this.handleInventoryFull();
+                    return;
+                }
                 this.fullNotified = false;
                 if (this.nextTickCloseInventory) {
                     if (spoofMode) this.close();
@@ -478,6 +485,11 @@ public class InvCleaner extends Module {
             return true;
         }
 
+        // ★ 岩浆桶是垃圾，直接扔
+        if (stack.getItem() == Items.lava_bucket) {
+            return false;
+        }
+
         if (stack.getItem() == Items.bucket) {
             return true;
         }
@@ -539,7 +551,7 @@ public class InvCleaner extends Module {
     //  背包满检测（ChestStealer 可调用）
     // ============================================================
 
-    /** 玩家背包是否已满（无空槽且没有可堆叠的相同物品）。 */
+    /** 玩家背包是否已满（主背包 + 快捷栏无空槽）。 */
     public static boolean isInventoryFull() {
         if (mc.thePlayer == null) return false;
         for (int i = 9; i < 45; i++) {
@@ -549,12 +561,18 @@ public class InvCleaner extends Module {
         return true;
     }
 
-    /** 背包满时统一处理：关容器 + 提示（只提示一次，防刷屏）。 */
+    /**
+     * 背包满时统一处理：关容器 + 提示（只提示一次，防刷屏）。
+     * <p>无论是否已提示过都会尝试关闭——ChestStealer 与 InvManager 可能先后调用，
+     * 只关第一次的话后调用方那边的 spoof/容器会一直开着。
+     */
     public void handleInventoryFull() {
-        if (this.fullNotified) return;
+        final boolean first = !this.fullNotified;
         this.fullNotified = true;
         this.closeAndReset();
-        ChatUtil.chat("§cYour inventory is full...");
+        if (first) {
+            ChatUtil.chat("§cYour inventory is full...");
+        }
     }
 
     /**

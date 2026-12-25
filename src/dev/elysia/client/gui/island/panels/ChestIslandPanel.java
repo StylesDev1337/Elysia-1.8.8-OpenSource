@@ -3,6 +3,8 @@ package dev.elysia.client.gui.island.panels;
 import dev.elysia.client.gui.island.DynamicIslandPainter;
 import dev.elysia.client.gui.island.DynamicIslandState;
 import dev.elysia.client.nvg.NanoVGQueue;
+import dev.elysia.client.nvg.render.RenderUtil;
+import dev.elysia.client.util.render.ItemUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
@@ -11,6 +13,11 @@ import net.minecraft.inventory.Container;
 import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityChest;
+import net.minecraft.tileentity.TileEntityEnderChest;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.Vec3;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -47,7 +54,11 @@ public final class ChestIslandPanel {
     /** 本帧活跃视图，由 ChestStealer.onRender(HIGH) 写入、Manager.onRender2D(LOWEST) 读取。 */
     private static volatile IslandView activeView;
 
+    /** 是否启用「箱子面板接入灵动岛」（DynamicIsland 模块的 Chest Island 开关）。 */
+    public static boolean chestIslandEnabled = true;
+
     public static void setActiveView(IslandView view) { activeView = view; }
+
     public static IslandView activeView() { return activeView; }
 
     private ChestIslandPanel() { }
@@ -111,6 +122,114 @@ public final class ChestIslandPanel {
             return ((ContainerChest) container).getLowerChestInventory();
         }
         return null;
+    }
+
+    // ============================================================
+    //  无灵动岛时的独立面板（白色半透明底 + 顶部白色进度条）
+    // ============================================================
+
+    /** 独立面板底色：白色半透明。 */
+    private static final int STANDALONE_BG = 0xB8FFFFFF;
+    /** 顶部进度条轨道（暗色半透明）与填充（纯白）。 */
+    private static final int STANDALONE_BAR_TRACK = 0x4D000000;
+    private static final int STANDALONE_BAR_FILL = 0xFFFFFFFF;
+
+    private static float clampf(float v, float lo, float hi) {
+        return v < lo ? lo : v > hi ? hi : v;
+    }
+
+    /**
+     * 找出当前打开的箱子对应的方块坐标：单箱 / 末影箱直接命中 TileEntity，
+     * 大箱子（InventoryLargeChest）没有坐标，退化为玩家附近最近的箱子。
+     */
+    public static BlockPos locateChestPos(IInventory inventory) {
+        if (mc.theWorld == null || mc.thePlayer == null) return null;
+        BlockPos direct = null;
+        BlockPos nearest = null;
+        double bestDist = 64.0D;   // 8 格以内
+        double px = mc.thePlayer.posX, py = mc.thePlayer.posY, pz = mc.thePlayer.posZ;
+        for (TileEntity te : mc.theWorld.loadedTileEntityList) {
+            if (!(te instanceof TileEntityChest) && !(te instanceof TileEntityEnderChest)) continue;
+            BlockPos pos = te.getPos();
+            if (te == inventory) {
+                direct = pos;
+                break;
+            }
+            double dx = pos.getX() + 0.5D - px;
+            double dy = pos.getY() + 0.5D - py;
+            double dz = pos.getZ() + 0.5D - pz;
+            double dist = dx * dx + dy * dy + dz * dz;
+            if (dist < bestDist) {
+                bestDist = dist;
+                nearest = pos;
+            }
+        }
+        return direct != null ? direct : nearest;
+    }
+
+    /**
+     * 灵动岛关闭时使用：在正在拿取的箱子正上方画一个白色半透明圆角矩形，
+     * 里面按 9 列网格渲染箱内物品，面板上沿再画一条白色进度条（搬运进度）。
+     * 找不到箱子坐标时兜底画在屏幕顶部居中。
+     */
+    public static void paintStandalone(IslandView view, float progress, BlockPos chestPos,
+                                       float viewportWidth, float viewportHeight) {
+        if (view == null || mc.thePlayer == null) return;
+        final float panelW = PANEL_WIDTH;
+        final float panelH = view.rows * SLOT_STRIDE + 8f;
+        final float radius = 5f;
+        float progress01 = clampf(progress, 0f, 1f);
+
+        // 锚点：箱子上方 1.35 格处投影到屏幕；看不到就兜底屏幕顶部居中
+        float centerX = viewportWidth / 2f;
+        float top = 24f;
+        if (chestPos != null && mc.getRenderManager() != null) {
+            double rx = chestPos.getX() + 0.5D - mc.getRenderManager().viewerPosX;
+            double ry = chestPos.getY() + 1.35D - mc.getRenderManager().viewerPosY;
+            double rz = chestPos.getZ() + 0.5D - mc.getRenderManager().viewerPosZ;
+            Vec3 projected = RenderUtil.project(RenderUtil.getGuiScale(), rx, ry, rz);
+            if (projected != null && projected.zCoord >= -1.0D && projected.zCoord <= 1.0D) {
+                centerX = (float) projected.xCoord;
+                top = (float) projected.yCoord - panelH - 14f;
+            }
+        }
+        float x = clampf(centerX - panelW / 2f, 4f, Math.max(4f, viewportWidth - panelW - 4f));
+        float y = clampf(top, 14f, Math.max(14f, viewportHeight - panelH - 4f));
+
+        // 阴影 + 白色半透明底
+        RenderUtil.drawDropShadow(x, y, panelW, panelH, 2f, 1.5f, radius, 0x40000000);
+        RenderUtil.drawRoundedRect(x, y, panelW, panelH, radius, STANDALONE_BG);
+
+//        // 顶部白色进度条（贴在面板上沿上方）
+//        float barH = 3f;
+//        float barY = y - barH - 3.5f;
+//        RenderUtil.drawRoundedRect(x, barY, panelW, barH, barH / 2f, STANDALONE_BAR_TRACK);
+//        float filled = panelW * progress01;
+//        if (filled > 0.01f) {
+//            RenderUtil.drawRoundedRect(x, barY, Math.max(barH, filled), barH,
+//                    Math.min(barH / 2f, filled / 2f), STANDALONE_BAR_FILL);
+//        }
+
+        // 物品图标走 NanoVG 帧之后的 GL 层，浮在面板之上
+        final IslandView v = view;
+        final float left = x;
+        final float topY = y;
+        NanoVGQueue.glAfter(new Runnable() {
+            @Override
+            public void run() {
+                drawStandaloneItems(v, left, topY);
+            }
+        });
+    }
+
+    private static void drawStandaloneItems(IslandView view, float left, float top) {
+        for (int slot = 0; slot < view.items.size(); slot++) {
+            ItemStack stack = view.items.get(slot);
+            if (stack == null || stack.getItem() == null) continue;
+            float ix = left + 7f + slot % 9 * SLOT_STRIDE;
+            float iy = top + 6f + slot / 9 * SLOT_STRIDE;
+            ItemUtil.draw(stack, ix, iy, 16f);
+        }
     }
 
     // ============================================================

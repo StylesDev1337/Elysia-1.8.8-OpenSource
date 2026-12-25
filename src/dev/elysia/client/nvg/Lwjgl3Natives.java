@@ -88,18 +88,79 @@ public final class Lwjgl3Natives {
                 return;
             }
 
+            // 把 LWJGL2 需要的 64 位 native（OpenAL / jinput）也复制一份到同一目录。
+            // 一旦下面设置了 org.lwjgl.librarypath，LWJGL 2 的 getLibraryPaths() 会先搜这个目录；
+            // 如果 SoundSystem 的 OpenAL 初始化线程晚于这里执行（资源包多时很容易发生），
+            // 而该目录里只有 LWJGL3 的 dll，就会找不到 OpenAL64.dll 直接切到 No Sound。
+            int copied = copyLwjgl2Natives(dir);
+
             System.setProperty(PROPERTY, dir.getAbsolutePath());
             System.out.println("[Elysia] LWJGL3 natives ready: " + dir.getAbsolutePath()
-                    + " (" + ready + "/" + NATIVES.length + ")");
+                    + " (" + ready + "/" + NATIVES.length + ")"
+                    + (copied > 0 ? ", lwjgl2 natives=" + copied : ""));
         } catch (Throwable t) {
             System.err.println("[Elysia] Failed to bootstrap LWJGL3 natives:");
             t.printStackTrace();
         }
     }
 
+    /** LWJGL2 在 64 位 Windows 上会按需加载的 native 文件。 */
+    private static final String[] LWJGL2_NATIVES = {
+            "OpenAL64.dll", "OpenAL32.dll", "lwjgl64.dll",
+            "jinput-dx8_64.dll", "jinput-raw_64.dll"
+    };
+
+    /**
+     * 把 java.library.path / versions/1.8.8/1.8.8-natives 里的 LWJGL2 native 复制到 LWJGL3 目录，
+     * 保证设置 org.lwjgl.librarypath 之后（无论 OpenAL 初始化线程是早是晚）都能找到 OpenAL。
+     *
+     * @return 实际复制/已存在的文件数
+     */
+    private static int copyLwjgl2Natives(File dir) {
+        java.util.List<File> sourceDirs = new java.util.ArrayList<>();
+        String libPath = System.getProperty("java.library.path", "");
+        for (String entry : libPath.split(java.util.regex.Pattern.quote(File.pathSeparator))) {
+            if (entry == null || entry.trim().isEmpty()) continue;
+            File d = new File(entry.trim());
+            if (!d.isAbsolute()) d = new File(System.getProperty("user.dir", "."), entry.trim());
+            if (d.isDirectory()) sourceDirs.add(d);
+        }
+        File legacy = new File(System.getProperty("user.dir", "."), "versions/1.8.8/1.8.8-natives");
+        if (legacy.isDirectory()) sourceDirs.add(legacy);
+
+        int count = 0;
+        for (String name : LWJGL2_NATIVES) {
+            File target = new File(dir, name);
+            if (target.isFile() && target.length() > 0) {
+                count++;
+                continue;
+            }
+            for (File srcDir : sourceDirs) {
+                File src = new File(srcDir, name);
+                // 关键：OpenAL64.dll 才是 64 位 JVM 需要的；同名文件在不同目录大小可能不同，
+                // 只从存在且非空的文件复制。
+                if (!src.isFile() || src.length() == 0) continue;
+                try (InputStream in = new java.io.FileInputStream(src);
+                     FileOutputStream out = new FileOutputStream(target)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                } catch (IOException e) {
+                    // 文件被占用/无权限时忽略，不影响 LWJGL3 本体
+                    target.delete();
+                    continue;
+                }
+                if (target.isFile() && target.length() == src.length()) {
+                    count++;
+                    break;
+                }
+            }
+        }
+        return count;
+    }
+
     /** 优先 classpath 资源；找不到时回退到本地 librarins 目录里的 jar。 */
-    private static byte[] read(String resource, String jarName) throws IOException {
-        ClassLoader cl = Lwjgl3Natives.class.getClassLoader();
+    private static byte[] read(String resource, String jarName) throws IOException {        ClassLoader cl = Lwjgl3Natives.class.getClassLoader();
         InputStream in = cl.getResourceAsStream(resource);
         if (in != null) {
             try {

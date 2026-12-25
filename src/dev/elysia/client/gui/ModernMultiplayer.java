@@ -1,6 +1,7 @@
 package dev.elysia.client.gui;
 
 import com.google.common.base.Charsets;
+import dev.elysia.client.ElysiaClient;
 import dev.elysia.client.nvg.NanoVGQueue;
 import cc.polyfrost.oneconfig.renderer.font.Fonts;
 import dev.elysia.client.nvg.render.BlurRenderer;
@@ -17,14 +18,20 @@ import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.network.LanServerDetector;
 import net.minecraft.client.network.OldServerPinger;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.WorldRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureUtil;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
 import org.apache.commons.lang3.Validate;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.util.glu.Project;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -39,12 +46,23 @@ import java.util.concurrent.TimeUnit;
 
 public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
 
+    private static final ResourceLocation[] PANORAMA = new ResourceLocation[]{
+            new ResourceLocation("textures/gui/title/background/panorama_0.png"),
+            new ResourceLocation("textures/gui/title/background/panorama_1.png"),
+            new ResourceLocation("textures/gui/title/background/panorama_2.png"),
+            new ResourceLocation("textures/gui/title/background/panorama_3.png"),
+            new ResourceLocation("textures/gui/title/background/panorama_4.png"),
+            new ResourceLocation("textures/gui/title/background/panorama_5.png")
+    };
+    private DynamicTexture viewportTexture;
+
     private final GuiScreen parentScreen;
     private final OldServerPinger oldServerPinger = new OldServerPinger();
     private ServerList savedServerList;
     private LanServerDetector.LanServerList lanServerList;
     private LanServerDetector.ThreadLanServerFind lanServerDetector;
     private boolean initialized;
+    private int panoramaTimer;
 
     private final List<Row> rows = new ArrayList<>();
     private int selected = -1;
@@ -104,7 +122,15 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
                 lanServerDetector.start();
             } catch (Exception ignored) {}
         }
+
+        if (viewportTexture == null) {
+            viewportTexture = new DynamicTexture(256, 256);
+            backgroundTexture = mc.getTextureManager()
+                    .getDynamicTextureLocation("background", viewportTexture);
+        }
+
         openTime = System.currentTimeMillis();
+        ElysiaClient.INSTANCE.wallpaperEngine.shuffle();
         layout();
         rebuildRows();
     }
@@ -140,6 +166,7 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
     public void updateScreen() {
         super.updateScreen();
         oldServerPinger.pingPendingNetworks();
+        panoramaTimer++;
         if (lanServerList != null && lanServerList.getWasUpdated()) {
             lanServerList.setWasNotUpdated();
             rebuildRows();
@@ -406,6 +433,10 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
             final float w = width, h = height;
             NanoVGQueue.gl(() -> BlurRenderer.render(0, 0, w, h, 0f));
         }
+
+//        renderSkybox(mouseX, mouseY, partialTicks);
+        ElysiaClient.INSTANCE.wallpaperEngine.render(this.width, this.height);
+
         RenderUtil.drawRect(0, 0, width, height, 0x80000000);
 
         // 面板：阴影 + 毛玻璃 + 细描边，层次更干净
@@ -417,11 +448,11 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
         String title = I18n.format("multiplayer.title");
         RenderUtil.drawRoundedRect(panelX + 18f, panelY + 12f, 3f, 16f, 1.5f, ACCENT);
         RenderUtil.drawString(title, panelX + 28f, panelY + 10f,
-                0xFFFFFFFF, 16f, Fonts.STTF, false);
+                0xFFFFFFFF, 16f, RenderUtil.FONT_REGULAR, false);
         String count = rows.size() + (rows.size() == 1 ? " server" : " servers");
-        float countW = RenderUtil.getStringWidth(count, 10f, Fonts.STTF);
+        float countW = RenderUtil.getStringWidth(count, 10f, RenderUtil.FONT_REGULAR);
         RenderUtil.drawString(count, panelX + panelW - 18f - countW, panelY + 14f,
-                0xFF9AA3B2, 10f, Fonts.STTF, false);
+                0xFF9AA3B2, 10f, RenderUtil.FONT_REGULAR, false);
         RenderUtil.drawRect(panelX + 12f, panelY + HEADER_H - 1f, panelW - 24f, 1f, 0x1FFFFFFF);
 
         // 列表
@@ -437,9 +468,9 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
         drawButton(btnCancel(), I18n.format("gui.cancel"), mouseX, mouseY, true, 6);
 
         if (hoveringText != null) {
-            float tw = RenderUtil.getStringWidth(hoveringText, 10f, Fonts.STTF);
+            float tw = RenderUtil.getStringWidth(hoveringText, 10f, RenderUtil.FONT_REGULAR);
             RenderUtil.drawRoundedRect(mouseX + 6f, mouseY + 6f, tw + 12f, 20f, 4f, 0xCC000000);
-            RenderUtil.drawString(hoveringText, mouseX + 12f, mouseY + 10f, 0xFFFFFFFF, 10f, Fonts.STTF, false);
+            RenderUtil.drawString(hoveringText, mouseX + 12f, mouseY + 10f, 0xFFFFFFFF, 10f, RenderUtil.FONT_REGULAR, false);
         }
     }
 
@@ -508,7 +539,7 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
 
         // 名字
         float textX = listX + ICON_PAD + ICON_SIZE + 12f;
-        RenderUtil.drawString(data.serverName, textX, y + 7f, COL_TEXT, 12f, Fonts.STTF, false);
+        RenderUtil.drawString(data.serverName, textX, y + 7f, COL_TEXT, 12f, RenderUtil.FONT_REGULAR, false);
 
         // MOTD（可能带 § 颜色码）
         String motd = data.serverMOTD != null ? data.serverMOTD : "";
@@ -528,14 +559,14 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
             pingText = data.pingToServer + "ms";
             pingColor = pingColor((int) data.pingToServer);
         }
-        float pingW = RenderUtil.getStringWidth(pingText, 9f, Fonts.STTF);
-        RenderUtil.drawString(pingText, listX + listW - 12f - pingW, y + 7f, pingColor, 9f, Fonts.STTF, false);
+        float pingW = RenderUtil.getStringWidth(pingText, 9f, RenderUtil.FONT_REGULAR);
+        RenderUtil.drawString(pingText, listX + listW - 12f - pingW, y + 7f, pingColor, 9f, RenderUtil.FONT_REGULAR, false);
 
         // 版本/人数
         String info = data.populationInfo;
         if (data.version != 47) info = EnumChatFormatting.DARK_RED + data.gameVersion;
         if (info != null && !info.isEmpty()) {
-            float infoW = RenderUtil.getStringWidth(info, 9f, Fonts.STTF);
+            float infoW = RenderUtil.getStringWidth(info, 9f, RenderUtil.FONT_REGULAR);
             RenderUtil.drawStringFormatted(info, listX + listW - 12f - infoW, y + 23f, COL_TEXT_DIM, 9f, false);
         }
 
@@ -555,10 +586,10 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
     }
 
     private void drawLanRow(Row row, float listX, float y, float listW) {
-        RenderUtil.drawString(row.lan.getServerMotd(), listX + 12f, y + 8f, COL_TEXT, 12f, Fonts.STTF, false);
-        RenderUtil.drawString(row.lan.getServerIpPort(), listX + 12f, y + 24f, COL_TEXT_DIM, 9f, Fonts.STTF, false);
-        RenderUtil.drawString("LAN", listX + listW - 12f - RenderUtil.getStringWidth("LAN", 9f, Fonts.STTF),
-                y + 8f, 0xFF55FF55, 9f, Fonts.STTF, false);
+        RenderUtil.drawString(row.lan.getServerMotd(), listX + 12f, y + 8f, COL_TEXT, 12f, RenderUtil.FONT_REGULAR, false);
+        RenderUtil.drawString(row.lan.getServerIpPort(), listX + 12f, y + 24f, COL_TEXT_DIM, 9f, RenderUtil.FONT_REGULAR, false);
+        RenderUtil.drawString("LAN", listX + listW - 12f - RenderUtil.getStringWidth("LAN", 9f, RenderUtil.FONT_REGULAR),
+                y + 8f, 0xFF55FF55, 9f, RenderUtil.FONT_REGULAR, false);
     }
 
     private static int pingColor(int ping) {
@@ -581,10 +612,126 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
             RenderUtil.drawRoundedOutline(r[0], r[1], r[2], r[3], 8f, 1f, 0,
                     RenderUtil.withAlpha(0xFFFFFFFF, 0.18f * t));
         }
-        float tw = RenderUtil.getStringWidth(text, 10f, Fonts.STTF);
+        float tw = RenderUtil.getStringWidth(text, 10f, RenderUtil.FONT_REGULAR);
         RenderUtil.drawString(text, r[0] + (r[2] - tw) / 2f,
-                r[1] + (r[3] - RenderUtil.getTextHeight(10f, Fonts.STTF)) / 2f,
-                enabled ? 0xFFFFFFFF : 0x80FFFFFF, 10f, Fonts.STTF, false);
+                r[1] + (r[3] - RenderUtil.getTextHeight(10f, RenderUtil.FONT_REGULAR)) / 2f,
+                enabled ? 0xFFFFFFFF : 0x80FFFFFF, 10f, RenderUtil.FONT_REGULAR, false);
+    }
+
+    private void renderSkybox(int mouseX, int mouseY, float partialTicks) {
+        mc.getFramebuffer().unbindFramebuffer();
+        GlStateManager.viewport(0, 0, 256, 256);
+        drawPanorama(mouseX, mouseY, partialTicks);
+        for (int i = 0; i < 7; i++) rotateAndBlurSkybox(partialTicks);
+        mc.getFramebuffer().bindFramebuffer(true);
+        GlStateManager.viewport(0, 0, mc.displayWidth, mc.displayHeight);
+
+        float f = width > height ? 120.0F / (float) width : 120.0F / (float) height;
+        float f1 = (float) height * f / 256.0F;
+        float f2 = (float) width * f / 256.0F;
+
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer renderer = tessellator.getWorldRenderer();
+        renderer.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
+        renderer.pos(0.0D, height, zLevel).tex(0.5F - f1, 0.5F + f2).color(1f, 1f, 1f, 1f).endVertex();
+        renderer.pos(width, height, zLevel).tex(0.5F - f1, 0.5F - f2).color(1f, 1f, 1f, 1f).endVertex();
+        renderer.pos(width, 0.0D, zLevel).tex(0.5F + f1, 0.5F - f2).color(1f, 1f, 1f, 1f).endVertex();
+        renderer.pos(0.0D, 0.0D, zLevel).tex(0.5F + f1, 0.5F + f2).color(1f, 1f, 1f, 1f).endVertex();
+        tessellator.draw();
+    }
+
+    private void drawPanorama(int mouseX, int mouseY, float partialTicks) {
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer renderer = tessellator.getWorldRenderer();
+        GlStateManager.matrixMode(5889);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        Project.gluPerspective(120.0F, 1.0F, 0.05F, 10.0F);
+        GlStateManager.matrixMode(5888);
+        GlStateManager.pushMatrix();
+        GlStateManager.loadIdentity();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        GlStateManager.rotate(180.0F, 1.0F, 0.0F, 0.0F);
+        GlStateManager.rotate(90.0F, 0.0F, 0.0F, 1.0F);
+        GlStateManager.enableBlend();
+        GlStateManager.disableAlpha();
+        GlStateManager.disableCull();
+        GlStateManager.depthMask(false);
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+
+        for (int j = 0; j < 64; ++j) {
+            GlStateManager.pushMatrix();
+            float f = ((float) (j % 8) / 8.0F - 0.5F) / 64.0F;
+            float f1 = ((float) (j / 8) / 8.0F - 0.5F) / 64.0F;
+            GlStateManager.translate(f, f1, 0.0F);
+            GlStateManager.rotate(MathHelper.sin(((float) panoramaTimer + partialTicks) / 400.0F)
+                    * 25.0F + 20.0F, 1.0F, 0.0F, 0.0F);
+            GlStateManager.rotate(-((float) panoramaTimer + partialTicks) * 0.1F, 0.0F, 1.0F, 0.0F);
+
+            for (int k = 0; k < 6; ++k) {
+                GlStateManager.pushMatrix();
+
+                if (k == 1) GlStateManager.rotate(90.0F, 0.0F, 1.0F, 0.0F);
+                if (k == 2) GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
+                if (k == 3) GlStateManager.rotate(-90.0F, 0.0F, 1.0F, 0.0F);
+                if (k == 4) GlStateManager.rotate(90.0F, 1.0F, 0.0F, 0.0F);
+                if (k == 5) GlStateManager.rotate(-90.0F, 1.0F, 0.0F, 0.0F);
+
+                mc.getTextureManager().bindTexture(PANORAMA[k]);
+                renderer.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
+                int alpha = 255 / (j + 1);
+                renderer.pos(-1.0D, -1.0D, 1.0D).tex(0.0D, 0.0D).color(255, 255, 255, alpha).endVertex();
+                renderer.pos(1.0D, -1.0D, 1.0D).tex(1.0D, 0.0D).color(255, 255, 255, alpha).endVertex();
+                renderer.pos(1.0D, 1.0D, 1.0D).tex(1.0D, 1.0D).color(255, 255, 255, alpha).endVertex();
+                renderer.pos(-1.0D, 1.0D, 1.0D).tex(0.0D, 1.0D).color(255, 255, 255, alpha).endVertex();
+                tessellator.draw();
+                GlStateManager.popMatrix();
+            }
+
+            GlStateManager.popMatrix();
+            GlStateManager.colorMask(true, true, true, false);
+        }
+
+        renderer.setTranslation(0.0D, 0.0D, 0.0D);
+        GlStateManager.colorMask(true, true, true, true);
+        GlStateManager.matrixMode(5889);
+        GlStateManager.popMatrix();
+        GlStateManager.matrixMode(5888);
+        GlStateManager.popMatrix();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableCull();
+        GlStateManager.enableDepth();
+    }
+
+    private ResourceLocation backgroundTexture;
+
+    private void rotateAndBlurSkybox(float partialTicks) {
+        mc.getTextureManager().bindTexture(backgroundTexture);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, 256, 256);
+
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+        GlStateManager.colorMask(true, true, true, false);
+
+        Tessellator tessellator = Tessellator.getInstance();
+        WorldRenderer renderer = tessellator.getWorldRenderer();
+        renderer.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
+        GlStateManager.disableAlpha();
+
+        for (int j = 0; j < 3; ++j) {
+            float f = 1.0F / (float) (j + 1);
+            float f1 = (float) (j - 1) / 256.0F;
+            renderer.pos(width, height, zLevel).tex(0.0F + f1, 1.0D).color(1f, 1f, 1f, f).endVertex();
+            renderer.pos(width, 0.0D, zLevel).tex(1.0F + f1, 1.0D).color(1f, 1f, 1f, f).endVertex();
+            renderer.pos(0.0D, 0.0D, zLevel).tex(1.0F + f1, 0.0D).color(1f, 1f, 1f, f).endVertex();
+            renderer.pos(0.0D, height, zLevel).tex(0.0F + f1, 0.0D).color(1f, 1f, 1f, f).endVertex();
+        }
+
+        tessellator.draw();
+        GlStateManager.enableAlpha();
+        GlStateManager.colorMask(true, true, true, true);
     }
 
     // ============================================================

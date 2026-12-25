@@ -167,7 +167,7 @@ public class ModCard extends BasicElement {
             // 图标底衬：柔和的深色圆角板 + 细描边，让图标更有层次
             float plate = Math.max(width, height) + 16f;
             nanoVGHelper.drawRoundedRect(vg, cx - plate / 2f, cy - plate / 2f, plate, plate,
-                    0x3310161C, 16f);
+                    cc.polyfrost.oneconfig.internal.assets.Theme.isBright() ? 0x33D0D5DE : 0x3310161C, 16f);
             nanoVGHelper.drawHollowRoundRect(vg, cx - plate / 2f, cy - plate / 2f, plate, plate,
                     active ? OneConfigGui.ACCENT_DIM : OneConfigGui.STROKE, 16f, 1f);
             if (modData.modIcon.toLowerCase().endsWith(".svg")) {
@@ -177,10 +177,10 @@ public class ModCard extends BasicElement {
             }
         } else {
             nanoVGHelper.drawText(vg, cleanName,
-                    x + Math.max(0, (244 - nanoVGHelper.getTextWidth(vg, cleanName, 16, Fonts.MINECRAFT_BOLD))) / 2f,
+                    x + Math.max(0, (244 - nanoVGHelper.getTextWidth(vg, cleanName, 16, Fonts.SPACE_GROTESK_BOLD))) / 2f,
                     y + 44,
                     ColorUtils.setAlpha(Colors.WHITE, (int) (colorFrame.getAlpha() * 255)),
-                    16, Fonts.MINECRAFT_BOLD);
+                    16, Fonts.SPACE_GROTESK_BOLD);
         }
     }
 

@@ -1,6 +1,6 @@
 package dev.elysia.client.command;
 
-import cc.polyfrost.oneconfig.utils.Notifications;
+import dev.elysia.client.util.notification.NotificationManager;
 import com.google.gson.JsonPrimitive;
 import dev.elysia.client.config.ModuleConfigStore;
 import dev.elysia.client.event.Event;
@@ -165,7 +165,7 @@ public final class CommandManager {
 
         Command command = commands.get(label);
         if (command == null) {
-            Notifications.INSTANCE.sendDisable("Unknown command", label, 3000);
+            NotificationManager.INSTANCE.sendDisable("Unknown command", label, 3000);
             ChatUtil.info("§cUnknown command: §f" + label);
             ChatUtil.info("§7Try §f" + prefix + "help §7for a list.");
             return;
@@ -173,7 +173,7 @@ public final class CommandManager {
         try {
             command.execute(label, args);
         } catch (Exception e) {
-            Notifications.INSTANCE.sendDisable("Command failed", label + " - " + e.getMessage(), 5000);
+            NotificationManager.INSTANCE.sendDisable("Command failed", label + " - " + e.getMessage(), 5000);
             ChatUtil.info("§cCommand failed: " + e.getMessage());
         }
     }

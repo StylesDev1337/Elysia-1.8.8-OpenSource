@@ -8,6 +8,7 @@ import dev.elysia.client.event.events.YawUpdateEvent;
 import dev.elysia.client.module.Category;
 import dev.elysia.client.module.DefaultOpen;
 import dev.elysia.client.module.Module;
+import dev.elysia.client.module.setting.Switch;
 import dev.elysia.client.util.rotation.RotationUtil;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.entity.Entity;
@@ -25,9 +26,19 @@ public class Rotations extends Module {
 
     private float yaw, pitch, prevYaw, prevPitch;
 
+    /** NoRotate：忽略服务端强制旋转（S08 只应用位置，视角保持鼠标方向）。 */
+    public final Switch noRotate = new Switch("NoRotate", "Ignore server-forced rotation", false);
+    /** Turn Body：静默旋转时身体（renderYawOffset）也跟着转，而不是只有头转。 */
+    public final Switch turnBody = new Switch("Turn Body", "Rotate the body together with silent rotation", true);
+
     public Rotations() {
         super("Rotations", Category.RENDER);
         initialize();
+    }
+
+    /** NetHandlerPlayClient.handlePlayerPosLook 收到包时查询：是否忽略本次强制旋转。 */
+    public boolean shouldIgnoreServerRotation() {
+        return isEnabled() && noRotate.isEnabled() && mc.thePlayer != null;
     }
 
     @Event
@@ -71,8 +82,15 @@ public class Rotations extends Module {
         float partialTicks = event.getPartialTicks();
 
         if (entity instanceof EntityPlayerSP && entity.getRidingEntity() == null) {
+            float renderYaw = interpolateAngle(partialTicks, prevYaw, yaw);
             event.setRenderHeadPitch(lerp(partialTicks, prevPitch, pitch));
-            event.setRenderHeadYaw(interpolateAngle(partialTicks, prevYaw, yaw) - event.getRenderYawOffset());
+            if (turnBody.isEnabled()) {
+                // 身体和头一起朝向静默视角（否则只有 renderHeadYaw 转、身体留在原方向）
+                event.setRenderYawOffset(renderYaw);
+                event.setRenderHeadYaw(0.0F);
+            } else {
+                event.setRenderHeadYaw(renderYaw - event.getRenderYawOffset());
+            }
         }
     }
 

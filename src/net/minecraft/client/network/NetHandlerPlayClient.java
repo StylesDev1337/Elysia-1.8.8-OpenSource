@@ -715,6 +715,13 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient
             f += entityplayer.rotationYaw;
         }
 
+        // NoRotate（Rotations 模块）：位置照常同步，忽略服务端下发的强制旋转，视角保持鼠标方向。
+        if (dev.elysia.client.module.impl.render.Rotations.INSTANCE.shouldIgnoreServerRotation())
+        {
+            f = entityplayer.rotationYaw;
+            f1 = entityplayer.rotationPitch;
+        }
+
         entityplayer.setPositionAndRotation(d0, d1, d2, f, f1);
         this.netManager.sendPacket(new C03PacketPlayer.C06PacketPlayerPosLook(entityplayer.posX, entityplayer.getEntityBoundingBox().minY, entityplayer.posZ, entityplayer.rotationYaw, entityplayer.rotationPitch, false));
 

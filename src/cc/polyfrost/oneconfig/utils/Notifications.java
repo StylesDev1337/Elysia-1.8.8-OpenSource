@@ -133,7 +133,7 @@ public final class Notifications {
      * @param action      The action executed when the notification is pressed
      */
     public void send(String title, String message, @Nullable Icon icon, float duration, @Nullable Callable<Float> progressbar, @Nullable Runnable action) {
-        if (!enabled) return;
+        if (!enabled || !isModuleAllowed()) return;
         // don't override "infinite" durations (<= 0, e.g. the welcome notification)
         if (durationOverride > 0f && duration > 0f) duration = durationOverride;
         Notification notification = new Notification(title, message, icon, duration, progressbar, action);
@@ -146,10 +146,24 @@ public final class Notifications {
 
     public void send(String title, String message, @Nullable Icon icon, Notification.Type type,
                      float duration, @Nullable Callable<Float> progressbar, @Nullable Runnable action) {
-        if (!enabled) return;
+        if (!enabled || !isModuleAllowed()) return;
         if (durationOverride > 0f && duration > 0f) duration = durationOverride;
         Notification notification = new Notification(title, message, icon, type, duration, progressbar, action);
         notifications.put(notification, new DummyAnimation(-1));
+    }
+
+    /**
+     * Notifications 模块关闭时，所有 send* 调用方静默跳过。
+     * 模块尚未注册/初始化时视为允许，避免启动早期误杀欢迎通知。
+     */
+    private static boolean isModuleAllowed() {
+        try {
+            dev.elysia.client.module.impl.render.NotificationsModule mod =
+                    dev.elysia.client.module.impl.render.NotificationsModule.INSTANCE;
+            return mod == null || !mod.isInitialized() || mod.isEnabled();
+        } catch (Throwable ignored) {
+            return true;
+        }
     }
 
     /**

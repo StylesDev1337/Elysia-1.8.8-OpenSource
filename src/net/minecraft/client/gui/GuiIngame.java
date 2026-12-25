@@ -170,14 +170,16 @@ public class GuiIngame extends Gui
         {
             GlStateManager.tryBlendFuncSeparate(775, 769, 1, 0);
             GlStateManager.enableAlpha();
+            this.drawTexturedModalRect(i / 2 - 7, j / 2 - 7, 0, 0, 16, 16);
+        }
+
+        // === OneConfig HUD: 必须在 showCrosshair() 之外触发（F3 开启时 showCrosshair() 为 false），
+        //     否则 HudRenderEvent 不派发，Show in F3 开关会完全失效 ===
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.Bloom2DEvent(dev.elysia.client.event.EventState.POST, scaledresolution, partialTicks));
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.NewRender2DEvent(partialTicks, scaledresolution));
-        // === OneConfig HUD: 让 HudCore 在本帧绘制所有注册的 HUD（TargetHUD 等） ===
         cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.HudRenderEvent(new cc.polyfrost.oneconfig.libs.universal.UMatrixStack(), partialTicks));
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.RenderInGameEvent(scaledresolution, partialTicks, dev.elysia.client.event.events.RenderInGameEvent.Type.ExpBar));
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.RenderInGameEvent(scaledresolution, partialTicks, dev.elysia.client.event.events.RenderInGameEvent.Type.PlayerStats));
-            this.drawTexturedModalRect(i / 2 - 7, j / 2 - 7, 0, 0, 16, 16);
-        }
 
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         this.mc.mcProfiler.startSection("bossHealth");
@@ -370,34 +372,78 @@ public class GuiIngame extends Gui
         GlStateManager.enableAlpha();
     }
 
-    protected void renderTooltip(ScaledResolution sr, float partialTicks)
-    {
-        if (this.mc.getRenderViewEntity() instanceof EntityPlayer)
-        {
-            GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-            this.mc.getTextureManager().bindTexture(widgetsTexPath);
-            EntityPlayer entityplayer = (EntityPlayer)this.mc.getRenderViewEntity();
-            int i = sr.getScaledWidth() / 2;
-            float f = this.zLevel;
-            this.zLevel = -90.0F;
-            this.drawTexturedModalRect(i - 91, sr.getScaledHeight() - 22, 0, 0, 182, 22);
-            this.drawTexturedModalRect(i - 91 - 1 + entityplayer.inventory.currentItem * 20, sr.getScaledHeight() - 22 - 1, 0, 22, 24, 22);
-            this.zLevel = f;
+    // GuiIngame 类内新增字段
+    private final dev.elysia.client.util.client.SmoothFloat elysiaSelectAnim =
+            new dev.elysia.client.util.client.SmoothFloat(0f, 18f);
+    private int elysiaLastSelected = -1;
+
+    protected void renderTooltip(ScaledResolution sr, float partialTicks) {
+        if (this.mc.getRenderViewEntity() instanceof EntityPlayer) {
+            EntityPlayer entityplayer = (EntityPlayer) this.mc.getRenderViewEntity();
+
+            final float barW = 182f;
+            final float barH = 22f;
+            final float slotW = 20f;
+            final float slotH = 20f;
+            final float pad = 1f;
+            final float radius = 5f;
+
+            final float barX = sr.getScaledWidth() / 2f - barW / 2f;
+            final float barY = sr.getScaledHeight() - barH - 2f;
+
+            // 选中槽平滑动画
+            int current = entityplayer.inventory.currentItem;
+            if (elysiaLastSelected == -1) {
+                elysiaSelectAnim.reset(current);
+                elysiaLastSelected = current;
+            } else {
+                elysiaSelectAnim.update(current);
+                elysiaLastSelected = current;
+            }
+            final float selectedX = barX + pad + elysiaSelectAnim.get() * slotW;
+
+            // NanoVG 绘制热栏底 + 槽位 + 选中框
+            dev.elysia.client.nvg.NanoVGQueue.nvg(() -> {
+                long vg = dev.elysia.client.nvg.NanoVGQueue.vg();
+
+                dev.elysia.client.nvg.render.RenderUtil.drawRoundedRect(
+                        barX, barY, barW, barH, radius, 0xA0101018);
+                dev.elysia.client.nvg.render.RenderUtil.drawRoundedOutline(
+                        barX, barY, barW, barH, radius, 1f, 0, 0x22FFFFFF);
+
+                for (int i = 0; i < 9; i++) {
+                    float sx = barX + pad + i * slotW;
+                    float sy = barY + pad;
+                    dev.elysia.client.nvg.render.RenderUtil.drawRoundedRect(
+                            sx, sy, slotW - 2f, slotH - 2f, 3f, 0x22FFFFFF);
+                }
+
+                float selY = barY + pad;
+                dev.elysia.client.nvg.render.RenderUtil.drawRoundedRect(
+                        selectedX, selY, slotW - 2f, slotH - 2f, 3f, 0x66FFFFFF);
+                dev.elysia.client.nvg.render.RenderUtil.drawRoundedOutline(
+                        selectedX, selY, slotW - 2f, slotH - 2f, 3f, 1.2f, 0, 0xCCFFFFFF);
+            });
+
+            // 物品图标（GL 队列，自动在 NanoVG 帧后绘制）
             GlStateManager.enableRescaleNormal();
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
             RenderHelper.enableGUIStandardItemLighting();
 
-            for (int j = 0; j < 9; ++j)
-            {
-                int k = sr.getScaledWidth() / 2 - 90 + j * 20 + 2;
-                int l = sr.getScaledHeight() - 16 - 3;
-                this.renderHotbarItem(j, k, l, partialTicks, entityplayer);
+            for (int j = 0; j < 9; j++) {
+                ItemStack stack = entityplayer.inventory.mainInventory[j];
+                if (stack == null) continue;
+
+                float ix = barX + pad + j * slotW + 2f;
+                float iy = barY + pad + 1f;
+                dev.elysia.client.util.render.ItemUtil.draw(stack, ix, iy, 16f);
             }
 
             RenderHelper.disableStandardItemLighting();
             GlStateManager.disableRescaleNormal();
             GlStateManager.disableBlend();
+            GlStateManager.color(1f, 1f, 1f, 1f);
         }
     }
 
@@ -631,6 +677,9 @@ public class GuiIngame extends Gui
 
     private void renderPlayerStats(ScaledResolution p_180477_1_)
     {
+        // HealthBar 模块启用时，用 NanoVG 进度条替代原版血条/饥饿条图标
+        if (dev.elysia.client.module.impl.render.HealthBar.shouldHideVanilla()) return;
+
         if (this.mc.getRenderViewEntity() instanceof EntityPlayer)
         {
             EntityPlayer entityplayer = (EntityPlayer)this.mc.getRenderViewEntity();

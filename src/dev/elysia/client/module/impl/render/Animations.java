@@ -14,7 +14,7 @@ import static org.lwjgl.opengl.GL11.glTranslatef;
 /**
  * 第一人称攻击动画替换。
  *
- * <p>移植自 Ethereal Animations（Elysia-NextGen 版本）。
+ * <p>移植自 Index Animations（Index Client 版本）。
  * <p>接入点：{@code ItemRenderer.renderItemInFirstPerson} 的 BLOCK 分支，
  * 把原本的变换替换成 {@link #applyAnimation}。
  */
@@ -41,6 +41,11 @@ public class Animations extends Module {
                 "0", "1", "2", "5", "10", "15", "20");
 
         initialize(); // 必须是构造器最后一行
+    }
+
+    @Override
+    public String getSuffix() {
+        return mode.getSelected().toString();
     }
 
     /** ItemRenderer 调用入口 */

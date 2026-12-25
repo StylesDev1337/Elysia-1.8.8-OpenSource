@@ -16,8 +16,14 @@ import net.minecraft.entity.passive.EntityVillager;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemArmor;
 import net.minecraft.item.ItemStack;
+import net.minecraft.scoreboard.Score;
+import net.minecraft.scoreboard.ScoreObjective;
+import net.minecraft.scoreboard.Scoreboard;
+import net.minecraft.scoreboard.Team;
 
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -34,6 +40,9 @@ public class Target extends Module {
     public final Slider armorSlot = new Slider("Armor Slot", 2.0f, 1.0f, 4.0f, 1.0f);
 
     public static final Set<UUID> whiteList = new HashSet<UUID>();
+
+    /** 是否已经因为「检测到起床战争计分板」而关闭过 Villager 并提示过。 */
+    private boolean bedwarsNoticeSent = false;
 
     public Target() {
         super("Target", Category.COMBAT);
@@ -90,7 +99,6 @@ public class Target extends Module {
         String teamMode = INSTANCE.teamMode.getMode();
 
         if ("Armor".equals(teamMode)) {
-            // Armor
             int slot = 3;
             if (INSTANCE.armorSlot.getValue().floatValue() == 3f) {
                 slot = 2;
@@ -117,7 +125,6 @@ public class Target extends Module {
         }
 
         if ("Scoreboard".equals(teamMode)) {
-            // Scoreboard
             return player.isOnSameTeam(target);
         }
 
@@ -130,6 +137,66 @@ public class Target extends Module {
         if (isEnabled()) {
             setEnabled(false);
         }
+        checkBedwarsScoreboard();
+    }
+
+    /**
+     * 检测计分板是否包含起床战争关键字（bedwars / bed / 起床 / 起床战争）。
+     * 命中时关闭 Villager 开关（避免误打商店村民），并提示一次。
+     */
+    private void checkBedwarsScoreboard() {
+        if (bedwarsNoticeSent) return;
+        if (mc.theWorld == null || mc.thePlayer == null) return;
+
+        Scoreboard sb = mc.theWorld.getScoreboard();
+        if (sb == null) return;
+        ScoreObjective obj = sb.getObjectiveInDisplaySlot(1);
+        if (obj == null) return;
+
+        boolean bedwars = false;
+        String objName = obj.getDisplayName();
+        if (objName != null && isBedwarsText(objName)) {
+            bedwars = true;
+        }
+
+        if (!bedwars) {
+            Collection<Score> scores = sb.getSortedScores(obj);
+            for (Score score : scores) {
+                String line = getScoreboardLine(sb, score);
+                if (line != null && isBedwarsText(line)) {
+                    bedwars = true;
+                    break;
+                }
+            }
+        }
+
+        if (bedwars) {
+            bedwarsNoticeSent = true;
+            if (villager.getValue()) {
+                villager.setValue(false);
+                ChatUtil.chat("§eThe Villager Switch disable because maybe you will attack the shoper.");
+            }
+        }
+    }
+
+    private static boolean isBedwarsText(String text) {
+        if (text == null) return false;
+        String lower = text.toLowerCase(Locale.ROOT);
+        return lower.contains("bedwars")
+                || lower.contains("bed wars")
+                || lower.contains("bed")
+                || lower.contains("起床");
+    }
+
+    private static String getScoreboardLine(Scoreboard sb, Score score) {
+        if (score == null) return null;
+        String playerName = score.getPlayerName();
+        if (playerName == null) return null;
+        Team team = sb.getPlayersTeam(playerName);
+        if (team != null) {
+            return team.formatString(playerName);
+        }
+        return playerName;
     }
 
     @Override

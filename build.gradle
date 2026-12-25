@@ -4,7 +4,7 @@ plugins {
 
 group = 'dev.elysia'
 // 与 ElysiaClient.VERSION 保持一致；jar 产物命名见 archiveFileName
-version = '0.1.7'
+version = 'b1.2'
 
 // 与 IntelliJ (misc.xml languageLevel=JDK_1_8) 一致：产物必须是 Java 8 字节码
 java {
@@ -29,8 +29,13 @@ repositories {
 //   data0~9.jar —— BLC 遗留资源包（blc/、webviews/ 等，共 431MB），代码里没有任何引用；
 //   1.8.8.jar   —— 原版混淆客户端，源码已全量反编译用不到，且带 Mojang 签名（合进 fat jar 会验签失败）；
 //   lombok.jar  —— 旧版 1.18.20 无法在 JDK 21 的 javac 上做注解处理，改用 Maven 上的新版。
+//   twitch-*-natives-*.jar —— MC 老直播功能的 JNI native（libmfxsw64.dll 20MB、
+//   twitchsdk.dll 1.3MB、 lame/avutil-ttv 等），只有在游戏内真正开 Twitch 直播时
+//   才会 System.loadLibrary；本客户端用不到直播，排除后体积可降 ~21MB。
+//   注意保留 twitch-6.5.jar（tv/twitch 的 Java API 类），否则 MC 源码编译不过。
 def excludedJars = { File f ->
     f.name ==~ /data\d+\.jar/ || f.name == '1.8.8.jar' || f.name == 'lombok.jar'
+            || f.name ==~ /twitch-.*-natives-.*\.jar/
 }
 // 按文件名排序，与 IntelliJ jarDirectory 的字典序一致，打包结果可复现
 def libJars = fileTree(dir: 'librarins', include: '*.jar')
@@ -47,9 +52,17 @@ dependencies {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    // 源码里有中文注释，Windows 默认 GBK 读 UTF-8 会直接编译失败
+    // 源码里有中文注释，Windows 默认 GBK → UTF-8 会直接编译失败
     options.encoding = 'UTF-8'
     options.compilerArgs << '-nowarn'
+    // 游戏跑在 Java 8 上，而编译可能用 JDK 9+：只写 source/target=1.8 时 javac 仍按
+    // 当前 JDK 的 API 解析，ByteBuffer.flip() 等 JDK9+ 协变返回会被链接成
+    // ByteBuffer.flip()Ljava/nio/ByteBuffer; → 运行期 NoSuchMethodError。
+    // --release 8 让 javac 用 Java 8 的平台签名编译；JDK 8 的 javac 本身就是
+    // Java 8 签名且不认识 --release（invalid flag），所以只在 9+ 上加。
+    if (JavaVersion.current().isJava9Compatible()) {
+        options.release = 8
+    }
 }
 
 // ---------------------------------------------------------------------------

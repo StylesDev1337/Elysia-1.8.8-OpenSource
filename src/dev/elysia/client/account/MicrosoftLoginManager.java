@@ -1,6 +1,6 @@
 package dev.elysia.client.account;
 
-import cc.polyfrost.oneconfig.utils.Notifications;
+import dev.elysia.client.util.notification.NotificationManager;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -77,7 +77,7 @@ public class MicrosoftLoginManager {
 
     public static void startLogin() {
         if (isLoggingIn()) {
-            Notifications.INSTANCE.sendInfo("Account", "A login is already in progress", 3000);
+            NotificationManager.INSTANCE.sendInfo("Account", "A login is already in progress", 3000);
             return;
         }
 
@@ -107,13 +107,13 @@ public class MicrosoftLoginManager {
                     successName = session.name;
                     setState(State.SUCCESS);
                     Minecraft.getMinecraft().addScheduledTask(() ->
-                            Notifications.INSTANCE.sendSuccess("Account", "Success! Welcome, " + session.name, 4000)
+                            NotificationManager.INSTANCE.sendSuccess("Account", "Success! Welcome, " + session.name, 4000)
                     );
                 } else {
                     errorMessage = "Session set failed";
                     setState(State.FAILED);
                     Minecraft.getMinecraft().addScheduledTask(() ->
-                            Notifications.INSTANCE.sendWarn("Account", errorMessage, 7000)
+                            NotificationManager.INSTANCE.sendWarn("Account", errorMessage, 7000)
                     );
                 }
 
@@ -122,7 +122,7 @@ public class MicrosoftLoginManager {
                 errorMessage = describeFailure(e);
                 setState(State.FAILED);
                 Minecraft.getMinecraft().addScheduledTask(() ->
-                        Notifications.INSTANCE.sendWarn("Account", "Failed: " + errorMessage, 7000)
+                        NotificationManager.INSTANCE.sendWarn("Account", "Failed: " + errorMessage, 7000)
                 );
             }
         }, "Elysia-MicrosoftLogin").start();
@@ -210,7 +210,7 @@ public class MicrosoftLoginManager {
                     // 刷新后的 token 写回，延长下次可用时间
                     saveAuth(session.chainJson);
                     Minecraft.getMinecraft().addScheduledTask(() ->
-                            Notifications.INSTANCE.sendSuccess("Account", "Welcome back, " + session.name, 10000)
+                            NotificationManager.INSTANCE.sendSuccess("Account", "Welcome back, " + session.name, 10000)
                     );
                 } else {
                     System.err.println("[Elysia] Restore session failed (setSession)");

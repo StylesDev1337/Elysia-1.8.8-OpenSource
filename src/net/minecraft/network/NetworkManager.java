@@ -233,6 +233,32 @@ public class NetworkManager extends SimpleChannelInboundHandler<Packet>
         }
     }
 
+    /**
+     * 免事件直发：不经过 HigherPacketEvent / PacketEvent（TPAura 的假传送位置包等静默发包用，
+     * 避免被 RotationUtil 等监听者改写或触发其它模块的包处理）。
+     */
+    public void sendPacketNoEvent(Packet packetIn)
+    {
+        if (this.isChannelOpen())
+        {
+            this.flushOutboundQueue();
+            this.dispatchPacket(packetIn, (GenericFutureListener <? extends Future <? super Void >> [])null);
+        }
+        else
+        {
+            this.field_181680_j.writeLock().lock();
+
+            try
+            {
+                this.outboundPacketsQueue.add(new NetworkManager.InboundHandlerTuplePacketListener(packetIn, (GenericFutureListener[])null));
+            }
+            finally
+            {
+                this.field_181680_j.writeLock().unlock();
+            }
+        }
+    }
+
     public void sendPacket(Packet packetIn, GenericFutureListener <? extends Future <? super Void >> listener, GenericFutureListener <? extends Future <? super Void >> ... listeners)
     {
         if (this.isChannelOpen())

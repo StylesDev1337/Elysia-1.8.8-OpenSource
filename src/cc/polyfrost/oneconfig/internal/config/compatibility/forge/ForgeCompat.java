@@ -28,8 +28,8 @@ package cc.polyfrost.oneconfig.internal.config.compatibility.forge;
 
 import cc.polyfrost.oneconfig.config.Config;
 import cc.polyfrost.oneconfig.config.data.Mod;
-import cc.polyfrost.oneconfig.config.data.ModCategory;
 import cc.polyfrost.oneconfig.config.migration.Migrator;
+import dev.elysia.client.module.Category;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -39,7 +39,7 @@ public class ForgeCompat {
 
     public static class ForgeCompatMod extends Mod {
 
-        private ForgeCompatMod(String name, ModCategory modType, @Nullable String modIcon, @Nullable Migrator migrator) {
+        private ForgeCompatMod(String name, Category modType, @Nullable String modIcon, @Nullable Migrator migrator) {
             super(name, modType, modIcon, migrator);
             config = new Config(this, "", true, false) {
                 @Override
@@ -66,11 +66,11 @@ public class ForgeCompat {
             };
         }
 
-        public ForgeCompatMod(String name, ModCategory modType) {
+        public ForgeCompatMod(String name, Category modType) {
             this(name, modType, null, null);
         }
 
-        public ForgeCompatMod(String name, ModCategory modType, String icon) {
+        public ForgeCompatMod(String name, Category modType, String icon) {
             this(name, modType, icon, null);
         }
     }

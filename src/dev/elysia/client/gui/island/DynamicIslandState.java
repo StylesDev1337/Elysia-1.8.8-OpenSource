@@ -18,12 +18,15 @@ public final class DynamicIslandState {
    public static final float IDLE_TOP = 21;
    public static final float IDLE_HEIGHT = 23;
    public static final float ROW_HEIGHT = 36;
-   public static final float SCAFFOLD_HEIGHT = 50;
+   public static final float SCAFFOLD_HEIGHT = 54;
    public static final float BREAKING_HEIGHT = 48;
    public static final float BREAKING_TITLE_FONT = 9;
    public static final float BREAKING_DETAIL_FONT = 8;
    public static final float SCAFFOLD_TEXT_X = 36;
    public static final float SCAFFOLD_RIGHT_PADDING = 8;
+   /** Scaffold BPS 波浪面板的左右内边距（无图标，文字贴边）。 */
+   public static final float BPS_TEXT_X = 11;
+   public static final float BPS_RIGHT_PADDING = 11;
    public static final float RADIUS = 8.5f;
    public static final float TITLE_FONT = 10;
    public static final float DETAIL_FONT = 9;
@@ -70,9 +73,14 @@ public final class DynamicIslandState {
       public final Icon icon;
       public final boolean enabled;
       public final float toggle, progress, y, height, opacity;
+      /** 预留参数（K 线已移除，始终为 null）。 */
+      public final float[] candles;
+      /** Scaffold BPS 面板专用：[count, bpsText, remainingText]；其余面板为 null。 */
+      public final String[] extras;
 
       Row(String title, String detail, String status, Icon icon, boolean enabled,
-          float toggle, float progress, float y, float height, float opacity) {
+          float toggle, float progress, float y, float height, float opacity, float[] candles,
+          String[] extras) {
          this.title = title;
          this.detail = detail;
          this.status = status;
@@ -83,6 +91,8 @@ public final class DynamicIslandState {
          this.y = y;
          this.height = height;
          this.opacity = opacity;
+         this.candles = candles;
+         this.extras = extras;
       }
 
       public String title() { return title; }
@@ -95,6 +105,8 @@ public final class DynamicIslandState {
       public float y() { return y; }
       public float height() { return height; }
       public float opacity() { return opacity; }
+      public float[] candles() { return candles; }
+      public String[] extras() { return extras; }
    }
 
    public static final class Frame {
@@ -157,23 +169,28 @@ public final class DynamicIslandState {
 
    public void post(String key, String title, String detail, String status, Icon icon,
                     boolean enabled, long now, long duration) {
-      post(key, title, detail, status, icon, enabled, 0, now, duration);
+      post(key, title, detail, status, icon, enabled, 0, null, now, duration);
    }
 
-   /** 进度面板（如 Scaffold 方块数），持续刷新不堆积。 */
-   public void postScaffold(String detail, float progress, long now) {
-      postProgress(SCAFFOLD_KEY, "Blocks Left", detail, Icon.SCAFFOLD, progress, now);
+   /** 进度面板（如 Scaffold BPS 波浪条），持续刷新不堆积。 */
+   public void postScaffold(String detail, float progress, float[] candles, long now) {
+      postScaffold(detail, progress, candles, null, now);
+   }
+
+   /** Scaffold BPS 波浪面板：extras = [剩余方块数, "X.X BPS", "NN% remaining"]。 */
+   public void postScaffold(String detail, float progress, float[] candles, String[] extras, long now) {
+      postProgress(SCAFFOLD_KEY, "BPS", detail, Icon.SCAFFOLD, progress, candles, extras, now);
    }
 
    /** 挖掘进度面板。 */
    public void postBreaking(String blockName, float progress, long now) {
       postProgress("bed-aura", "Breaking " + blockName,
-         "Break Progress: " + (int) (clamp(progress, 0, 1) * 100) + "%", Icon.BREAKING, progress, now);
+         "Break Progress: " + (int) (clamp(progress, 0, 1) * 100) + "%", Icon.BREAKING, progress, null, now);
    }
 
    /** 箱子搬运进度面板（ChestStealer 专属）。 */
    public void postStealer(String detail, float progress, long now) {
-      postProgress(STEALER_KEY, "Chest Stealer", detail, Icon.STEALER, progress, now);
+      postProgress(STEALER_KEY, "Chest Stealer", detail, Icon.STEALER, progress, null, now);
    }
 
    /**
@@ -183,9 +200,17 @@ public final class DynamicIslandState {
     * 之前共用 "scaffold" key 会被三个模块每帧互相顶掉，是该面板闪烁的主因。
     * 存活窗口用 PROGRESS_MS（2.5s）而非 500ms：模块每帧刷新会不断续命，
     * 即使偶发掉帧也不会让面板收起再弹出。
+    *
+    * @param candles 预留参数（K 线已移除，传 null）。
     */
-   private void postProgress(String key, String title, String detail, Icon icon, float progress, long now) {
-      post(key, title, detail, "", icon, true, clamp(progress, 0, 1), now, PROGRESS_MS);
+   private void postProgress(String key, String title, String detail, Icon icon, float progress,
+                             float[] candles, long now) {
+      postProgress(key, title, detail, icon, progress, candles, null, now);
+   }
+
+   private void postProgress(String key, String title, String detail, Icon icon, float progress,
+                             float[] candles, String[] extras, long now) {
+      post(key, title, detail, "", icon, true, clamp(progress, 0, 1), candles, extras, now, PROGRESS_MS);
    }
 
    public void remove(String key) {
@@ -193,7 +218,13 @@ public final class DynamicIslandState {
    }
 
    private void post(String key, String title, String detail, String status, Icon icon,
-                     boolean enabled, float progress, long now, long duration) {
+                     boolean enabled, float progress, float[] candles, long now, long duration) {
+      post(key, title, detail, status, icon, enabled, progress, candles, null, now, duration);
+   }
+
+   private void post(String key, String title, String detail, String status, Icon icon,
+                     boolean enabled, float progress, float[] candles, String[] extras,
+                     long now, long duration) {
       this.notices.removeIf(item -> now >= item.expiresAt);
       Notice notice = this.notices.stream().filter(item -> item.key.equals(key)).findFirst().orElse(null);
       if (notice == null) {
@@ -206,6 +237,8 @@ public final class DynamicIslandState {
       notice.icon = icon;
       notice.enabled = enabled;
       notice.progress = progress;
+      notice.candles = candles;
+      notice.extras = extras;
       notice.expiresAt = now + duration;
       notice.toggle.target(enabled ? 1 : 0, now);
       while (this.notices.size() > MAX_NOTICES) {
@@ -229,17 +262,23 @@ public final class DynamicIslandState {
       for (Notice notice : this.notices) {
          if (panel != null) break;
          boolean progressPanel = isProgress(notice.icon);
+         boolean bpsWave = notice.icon == Icon.SCAFFOLD && notice.extras != null && notice.extras.length >= 3;
          float fullHeight = notice.icon == Icon.BREAKING ? BREAKING_HEIGHT : progressPanel ? SCAFFOLD_HEIGHT : ROW_HEIGHT;
-         rows.add(new Row(notice.title, notice.detail, notice.status, notice.icon, notice.enabled,
-            reducedMotion ? (notice.enabled ? 1 : 0) : notice.toggle.value(now), notice.progress,
-            occupied, fullHeight, 1));
-         float textWidth = notice.icon == Icon.BREAKING
+          rows.add(new Row(notice.title, notice.detail, notice.status, notice.icon, notice.enabled,
+             reducedMotion ? (notice.enabled ? 1 : 0) : notice.toggle.value(now), notice.progress,
+             occupied, fullHeight, 1, notice.candles, notice.extras));
+         float textWidth = bpsWave
+            ? Math.max(measure.measure("Blocks", TITLE_FONT) + measure.measure(notice.extras[0], 12f) + 12f,
+               measure.measure(notice.extras[1], 10f) + 10f + measure.measure(notice.extras[2], 8f) + 6f)
+            : notice.icon == Icon.BREAKING
             ? Math.max(measure.measureBreaking(notice.title, BREAKING_TITLE_FONT),
                measure.measureBreaking("Break Progress: 100%", BREAKING_DETAIL_FONT))
             : Math.max(measure.measure(notice.title, TITLE_FONT),
                measure.measure(notice.detail, DETAIL_FONT) + measure.measure(notice.status, DETAIL_FONT)
                + (notice.status.isEmpty() ? 0 : measure.measure("!", DETAIL_FONT)));
-         float contentWidth = progressPanel
+         float contentWidth = bpsWave
+            ? BPS_TEXT_X + textWidth + BPS_RIGHT_PADDING
+            : progressPanel
             ? SCAFFOLD_TEXT_X + textWidth + SCAFFOLD_RIGHT_PADDING
             : NOTICE_TEXT_X + textWidth + NOTICE_RIGHT_PADDING;
          // 进度面板的文字随百分比位数变化（9% → 10% → 100%）：每帧取当前宽度，
@@ -361,7 +400,7 @@ public final class DynamicIslandState {
       return v < min ? min : v > max ? max : v;
    }
 
-   private static final class Notice {
+    private static final class Notice {
       final String key;
       final Transition toggle;
       String title;
@@ -370,6 +409,8 @@ public final class DynamicIslandState {
       Icon icon;
       boolean enabled;
       float progress;
+      float[] candles;
+      String[] extras;
       float contentWidth;
       long expiresAt;
 

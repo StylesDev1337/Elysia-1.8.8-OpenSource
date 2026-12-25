@@ -3,14 +3,13 @@ package dev.elysia.client.module;
 import cc.polyfrost.oneconfig.config.Config;
 import cc.polyfrost.oneconfig.config.core.OneKeyBind;
 import cc.polyfrost.oneconfig.config.data.Mod;
-import cc.polyfrost.oneconfig.config.data.ModCategory;
 import cc.polyfrost.oneconfig.config.options.impl.KeyBind;
-import cc.polyfrost.oneconfig.utils.Notifications;
 import dev.elysia.client.config.ModuleConfigStore;
 import dev.elysia.client.event.EventManager;
 import dev.elysia.client.gui.island.DynamicIslandManager;
 import dev.elysia.client.util.client.NullPointerHelper;
 import dev.elysia.client.util.client.SoundUtil;
+import dev.elysia.client.util.notification.NotificationManager;
 import net.minecraft.client.Minecraft;
 
 import java.util.Locale;
@@ -44,7 +43,7 @@ public abstract class Module extends Config {
     }
 
     protected Module(String name, Category category, boolean defaultEnabled, int defaultBind) {
-        super(new Mod(name, toModCategory(category)),
+        super(new Mod(name, category),
                 name.toLowerCase(Locale.ROOT).replace(' ', '-') + ".json",
                 false, true);
         this.category = category;
@@ -52,16 +51,6 @@ public abstract class Module extends Config {
                 new OneKeyBind(defaultBind > 0 ? defaultBind : 0));
         if (defaultEnabled || getClass().isAnnotationPresent(DefaultOpen.class)) {
             this.enabled.setValue(true);
-        }
-    }
-
-    /** Elysia Category → OneConfig ModCategory（ModCategory 没有 Movement，映射到 Misc）。 */
-    private static ModCategory toModCategory(Category c) {
-        switch (c) {
-            case COMBAT:  return ModCategory.Combat;
-            case PLAYER:  return ModCategory.Player;
-            case RENDER:  return ModCategory.Render;
-            default:      return ModCategory.Misc;
         }
     }
 
@@ -91,14 +80,15 @@ public abstract class Module extends Config {
             if (state) {
                 registerEvents();
                 onEnable();
+                NotificationManager.INSTANCE.success(this.getName() + " was enabled.");
                 SoundUtil.toggleOn();
-                Notifications.INSTANCE.sendSuccess("Module", this.getName() + " toggles on.", 2000);
             } else {
                 unregisterEvents();
                 onDisable();
                 SoundUtil.toggleOff();
-                Notifications.INSTANCE.sendDisable("Module", this.getName() + " toggles off.", 2000);
+                NotificationManager.INSTANCE.error(this.getName() + " was disabled.");
             }
+            // 通知走 Notifications 内部对 NotificationsModule 的检测，这里不再直接 send
             DynamicIslandManager.onModuleToggled(this);
         });
 
@@ -130,6 +120,10 @@ public abstract class Module extends Config {
     /** 切换开关（GUI 顶部开关 / 按键绑定 / .toggle 指令都走这里）。 */
     public final void toggle() {
         setEnabled(!isEnabled());
+        // 立即落盘：绑定键走的 toggle() 没有别的 save() 调用，若不写盘要等
+        // ConfigCore 的 30 秒定时保存；期间任何 reInitAll()/loadModule() 都会
+        // 按磁盘旧值把刚切开的模块又关回去。
+        save();
     }
 
     public void setEnabled(boolean e) {
@@ -180,6 +174,10 @@ public abstract class Module extends Config {
 
     protected boolean canBegin() {
         return NullPointerHelper.isPlayerInWorld() && isEnabled();
+    }
+
+    public String getSuffix() {
+        return  "";
     }
 
     @Override

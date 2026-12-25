@@ -1,5 +1,6 @@
 package dev.elysia.client.gui;
 
+import dev.elysia.client.ElysiaClient;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.Animation;
 import net.minecraft.client.Minecraft;
@@ -92,6 +93,7 @@ public class MainMenu extends GuiScreen {
             backgroundTexture = mc.getTextureManager()
                     .getDynamicTextureLocation("background", viewportTexture);
         }
+        ElysiaClient.INSTANCE.wallpaperEngine.shuffle();
 
         if (!splashLoaded) {
             loadSplash();
@@ -205,7 +207,7 @@ public class MainMenu extends GuiScreen {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         // 强制渲染原版全景图背景
         GlStateManager.disableAlpha();
-        renderSkybox(mouseX, mouseY, partialTicks);
+        ElysiaClient.INSTANCE.wallpaperEngine.render(this.width, this.height);
         GlStateManager.enableAlpha();
 
         // 整体压暗，保证文字可读
@@ -221,10 +223,6 @@ public class MainMenu extends GuiScreen {
         int top = (height - total) / 2;
 
         int logoX = (width - m.logoSize) / 2;
-
-        // 绘制 SVG Logo
-        RenderUtil.drawSvg("logo.svg", logoX, top, m.logoSize, m.logoSize, 0xFFFFFFFF);
-
         String title = "Elysia";
         float titleCenterY = top + m.logoSize + (m.logoSize > 40 ? 18 : 14);
 
@@ -232,9 +230,12 @@ public class MainMenu extends GuiScreen {
         float titleW = RenderUtil.getStringWidth(title, 28f, RenderUtil.FONT_SEMIBOLD);
         float titleX = (width - titleW) / 2f;
 
+        // 绘制 SVG Logo
+        RenderUtil.drawSvg("newlogo.svg",titleX, titleCenterY - (RenderUtil.getStringHeight(28f) / 2f) - 13f, m.logoSize, m.logoSize, 0xFFFFFFFF);
+
         // 绘制主标题
-        RenderUtil.drawString(title, titleX, titleCenterY - (RenderUtil.getStringHeight(28f) / 2f),
-                0xFFFFFFFF, 28f, RenderUtil.FONT_SEMIBOLD, true);
+//        RenderUtil.drawString(title, titleX, titleCenterY - (RenderUtil.getStringHeight(28f) / 2f),
+//                0xFFFFFFFF, 28f, RenderUtil.FONT_SEMIBOLD, true);
 
         // splash：在标题右侧，轻微上下浮动
         float bob = MathHelper.sin((Minecraft.getSystemTime() % 2400L) / 2400f

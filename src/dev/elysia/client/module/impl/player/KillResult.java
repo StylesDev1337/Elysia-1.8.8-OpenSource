@@ -106,6 +106,10 @@ public class KillResult extends Module {
         lastKillAt.clear();
     }
 
+    public String getMode() {
+        return mode.getSelected().toString();
+    }
+
     /** 死亡/重置连杀。 */
     public void resetStreak() {
         killStreak = 0;

@@ -21,7 +21,7 @@ public final class TargetHud extends Module {
 
     /** 选项顺序必须与 TargetHudElement.Mode 枚举顺序一致。 */
     public final Dropdown mode = new Dropdown("Mode", "Glass",
-            "Vanilla", "Retro", "ModernVanilla", "Southside", "Glass");
+            "Vanilla", "Retro", "ModernVanilla", "Southside", "Glass", "Exhi", "Myau");
     public final Switch multipleTargets = new Switch("Multiple Targets", "", false);
     /** 毛玻璃背景：对卡片区域做高斯模糊（FBO 不可用时自动回退纯色）。 */
     public final Switch blur = new Switch("Blur Background", "毛玻璃模糊背景", true);
@@ -35,5 +35,10 @@ public final class TargetHud extends Module {
     private TargetHud() {
         super("TargetHUD", Category.RENDER);
         initialize();
+    }
+
+    @Override
+    public String getSuffix() {
+        return mode.getSelected().toString();
     }
 }

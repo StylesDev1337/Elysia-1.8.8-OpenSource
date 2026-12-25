@@ -76,6 +76,9 @@ public class GuiNewChat extends Gui
     /** 每行独立的透明度动画，key 用 ChatLine 的 updatedCounter + hash 保证唯一 */
     private final Map<ChatLine, Animation> lineAlpha = new HashMap<>();
 
+    /** 需要 rainbowSoft 渐变着色的聊天行（[Dev] 前缀 / §bElysia |  消息） */
+    private final Map<ChatLine, Boolean> rainbowLines = new HashMap<>();
+
     /** 整体滑入动画（0 = 完全收起，1 = 完全展开） */
     private final Animation slide = new Animation(0f, 18f);
 
@@ -151,7 +154,8 @@ public class GuiNewChat extends Gui
             ++drawn;
             if (alpha > 3)
             {
-                visible.add(new RenderedLine(chatLine, i, alpha));
+                boolean rainbow = Boolean.TRUE.equals(this.rainbowLines.get(chatLine));
+                visible.add(new RenderedLine(chatLine, i, alpha, rainbow));
             }
         }
 
@@ -178,7 +182,111 @@ public class GuiNewChat extends Gui
         if (this.lineAlpha.size() > 200)
         {
             this.lineAlpha.keySet().removeIf(line -> !this.field_146253_i.contains(line));
+            this.rainbowLines.keySet().removeIf(line -> !this.field_146253_i.contains(line));
         }
+    }
+
+    /** 给聊天行前插特殊用户前缀：玩家名匹配时，在整行前插入带颜色的 [Dev]/[BestUser]/[Runaway]。 */
+    private static IChatComponent applySpecialPrefix(IChatComponent line) {
+        String plain = EnumChatFormatting.getTextWithoutFormattingCodes(line.getUnformattedText());
+        if (plain == null || plain.isEmpty()) return line;
+
+        // 常见聊天格式：<PlayerName> 消息 / PlayerName: 消息 / [Rank] PlayerName 消息
+        String username = extractChatUsername(plain);
+        if (username == null) return line;
+
+        String prefix = specialPrefix(username);
+        if (prefix == null) return line;
+
+        ChatComponentText wrapped = new ChatComponentText("");
+        ChatComponentText tag = new ChatComponentText(prefix);
+        tag.setChatStyle(prefixStyle(username));
+        wrapped.appendSibling(tag);
+        wrapped.appendSibling(line);
+        return wrapped;
+    }
+
+    /** 从整行纯文本里抽发送者名：兼容 <name> xxx / name: xxx / 名字后跟空格 三种常见格式。 */
+    private static String extractChatUsername(String plain) {
+        String trimmed = plain.trim();
+        // <Name> 消息
+        if (trimmed.startsWith("<")) {
+            int end = trimmed.indexOf('>');
+            if (end > 1) return trimmed.substring(1, end);
+        }
+        // Name: 消息 / Name 消息
+        int colon = trimmed.indexOf(':');
+        if (colon > 0) {
+            String candidate = trimmed.substring(0, colon).trim();
+            if (isLikelyName(candidate)) return candidate;
+        }
+        int space = trimmed.indexOf(' ');
+        if (space > 0) {
+            String candidate = trimmed.substring(0, space).trim();
+            if (isLikelyName(candidate)) return candidate;
+        }
+        return null;
+    }
+
+    /** 只接受纯用户名字符（3~16 位字母数字下划线）。 */
+    private static boolean isLikelyName(String s) {
+        if (s == null || s.length() < 3 || s.length() > 16) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!(c == '_' || (c >= '0' && c <= '9')
+                    || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 特殊用户对应的前缀文本；不是特殊用户返回 null。 */
+    private static String specialPrefix(String name) {
+        if ("ImNotElysia_".equalsIgnoreCase(name)) return "[Dev] ";
+        if ("Rocket_l_1".equalsIgnoreCase(name))   return "[BestUser] ";
+        if ("Lroz_".equalsIgnoreCase(name))        return "[Runaway] ";
+        return null;
+    }
+
+    /** 前缀颜色（与原版 § 码一致）。 */
+    private static ChatStyle prefixStyle(String name) {
+        ChatStyle style = new ChatStyle();
+        if ("ImNotElysia_".equalsIgnoreCase(name)) {
+            style.setColor(EnumChatFormatting.LIGHT_PURPLE);
+        } else if ("Rocket_l_1".equalsIgnoreCase(name)) {
+            style.setColor(EnumChatFormatting.GOLD);
+        } else if ("Lroz_".equalsIgnoreCase(name)) {
+            style.setColor(EnumChatFormatting.AQUA);
+        }
+        return style;
+    }
+
+    /**
+     * 判定聊天行是否需要 rainbowSoft 渐变：
+     * <ul>
+     *   <li>带 {@code [Dev] } 特殊前缀的行（{@code ImNotElysia_} 发的消息）；</li>
+     *   <li>以 {@code §bElysia |  } 开头的客户端消息（{@link dev.elysia.client.util.player.ChatUtil#info}）。</li>
+     * </ul>
+     */
+    private static boolean isRainbowLine(IChatComponent component)
+    {
+        if (component == null)
+        {
+            return false;
+        }
+        String raw = component.getUnformattedText();
+        if (raw == null || raw.isEmpty())
+        {
+            return false;
+        }
+        if (raw.startsWith("[Dev] "))
+        {
+            return true;
+        }
+        return raw.length() > 11 && raw.charAt(0) == '\u00a7'
+                && (raw.charAt(1) == 'b' || raw.charAt(1) == 'B')
+                && raw.substring(2).startsWith("ELYSIA | ");
     }
 
     /**
@@ -209,7 +317,7 @@ public class GuiNewChat extends Gui
                 RenderedLine rl = visible.get(i);
                 // 原版第 i 行文字顶部 = -i*9 - 8，这里取该 9px 行格的垂直中线
                 float centerY = -rl.row * LINE_HEIGHT - 8f + LINE_HEIGHT / 2f;
-                drawChatLine(vg, rl.line.getChatComponent(), 0f, centerY, rl.alpha, scratch);
+                drawChatLine(vg, rl.line.getChatComponent(), 0f, centerY, rl.alpha, rl.rainbow, scratch);
             }
 
             // 滚动条：仅在已滚动时显示一条细指示条（位置计算同原版）
@@ -234,9 +342,9 @@ public class GuiNewChat extends Gui
         }
     }
 
-    /** 画一整行：按文本块依次绘制，带同色系阴影、下划线 / 删除线。 */
+    /** 画一整行：按文本块依次绘制，带同色系阴影、下划线 / 删除线；rainbow 行走 rainbowSoft 流动渐变。 */
     private static void drawChatLine(long vg, IChatComponent component, float x, float centerY,
-                                     int alpha, NVGColor scratch)
+                                     int alpha, boolean rainbow, NVGColor scratch)
     {
         List<IChatComponent> parts = component.getSiblings();
         if (parts == null || parts.isEmpty())
@@ -261,25 +369,67 @@ public class GuiNewChat extends Gui
             ChatStyle style = part.getChatStyle();
             int colorIdx = colorIndex(style);
             boolean bold = style != null && style.getBold();
-            nvgFontFace(vg, bold ? Fonts.MONO_BOLD.getName() : CHAT_FONT.getName());
-
-            // 阴影：同色相 1/4 亮度（ColorCodes 16~31 即原版阴影色表），向右下偏移 1px
-            fillText(vg, text, cursor + 1f, centerY + 1f,
-                    (alpha << 24) | ColorCodes.colorCode[colorIdx + 16], scratch);
-            // 正文
-            int textColor = (alpha << 24) | ColorCodes.colorCode[colorIdx];
-            fillText(vg, text, cursor, centerY, textColor, scratch);
+            String fontFace = bold ? Fonts.SPACE_GROTESK_BOLD.getName() : CHAT_FONT.getName();
+            nvgFontFace(vg, fontFace);
 
             float width = measure(text);
-            if (style != null && style.getUnderlined())
+            if (rainbow)
             {
-                fillRect(vg, cursor, centerY + FONT_SIZE * 0.48f, width, 0.8f, textColor, scratch);
+                // 阴影：同色相 1/4 亮度，向右下偏移 1px
+                fillRainbowText(vg, text, cursor + 1f, centerY + 1f, alpha, 0.25f, fontFace, scratch);
+                fillRainbowText(vg, text, cursor, centerY, alpha, 1f, fontFace, scratch);
+                int decoColor = (alpha << 24) | (RenderUtil.rainbow((int) (cursor * 24f), 0.35f, 0.85f) & 0xFFFFFF);
+                if (style != null && style.getUnderlined())
+                {
+                    fillRect(vg, cursor, centerY + FONT_SIZE * 0.48f, width, 0.8f, decoColor, scratch);
+                }
+                if (style != null && style.getStrikethrough())
+                {
+                    fillRect(vg, cursor, centerY - 0.2f, width, 0.8f, decoColor, scratch);
+                }
             }
-            if (style != null && style.getStrikethrough())
+            else
             {
-                fillRect(vg, cursor, centerY - 0.2f, width, 0.8f, textColor, scratch);
+                // 阴影：同色相 1/4 亮度（ColorCodes 16~31 即原版阴影色表），向右下偏移 1px
+                fillText(vg, text, cursor + 1f, centerY + 1f,
+                        (alpha << 24) | ColorCodes.colorCode[colorIdx + 16], scratch);
+                // 正文
+                int textColor = (alpha << 24) | ColorCodes.colorCode[colorIdx];
+                fillText(vg, text, cursor, centerY, textColor, scratch);
+
+                if (style != null && style.getUnderlined())
+                {
+                    fillRect(vg, cursor, centerY + FONT_SIZE * 0.48f, width, 0.8f, textColor, scratch);
+                }
+                if (style != null && style.getStrikethrough())
+                {
+                    fillRect(vg, cursor, centerY - 0.2f, width, 0.8f, textColor, scratch);
+                }
             }
             cursor += width;
+        }
+    }
+
+    /** 逐字符取 rainbowSoft（s=0.35, b=0.85）+ 时间流动，沿文字横向渐变。 */
+    private static void fillRainbowText(long vg, String text, float x, float y,
+                                        int alpha, float shade, String fontFace, NVGColor scratch)
+    {
+        if (text == null || text.isEmpty())
+        {
+            return;
+        }
+        float cx = x;
+        for (int i = 0; i < text.length(); i++)
+        {
+            String ch = String.valueOf(text.charAt(i));
+            int rgb = RenderUtil.rainbow((int) (cx * 24f), 0.35f, 0.85f);
+            if (shade < 1f)
+            {
+                rgb = RenderUtil.darker(rgb, shade);
+            }
+            nvgFontFace(vg, fontFace);
+            fillText(vg, ch, cx, y, (alpha << 24) | (rgb & 0xFFFFFF), scratch);
+            cx += measure(ch);
         }
     }
 
@@ -623,12 +773,14 @@ public class GuiNewChat extends Gui
         final ChatLine line;
         final int row;
         final int alpha;
+        final boolean rainbow;
 
-        RenderedLine(ChatLine line, int row, int alpha)
+        RenderedLine(ChatLine line, int row, int alpha, boolean rainbow)
         {
             this.line = line;
             this.row = row;
             this.alpha = alpha;
+            this.rainbow = rainbow;
         }
     }
 
@@ -641,6 +793,7 @@ public class GuiNewChat extends Gui
         this.chatLines.clear();
         this.sentMessages.clear();
         this.lineAlpha.clear();
+        this.rainbowLines.clear();
     }
 
     public void printChatMessage(IChatComponent p_146227_1_)
@@ -664,9 +817,12 @@ public class GuiNewChat extends Gui
             this.deleteChatLine(p_146237_2_);
         }
 
+        // ★ 特殊用户前缀：整行前插 [Dev]/[BestUser]/[Runaway]
+        IChatComponent withPrefix = applySpecialPrefix(p_146237_1_);
+        boolean rainbow = isRainbowLine(withPrefix);
+
         int i = MathHelper.floor_float((float) this.getChatWidth() / this.getChatScale());
-        // 用当前字体的真实宽度折行（替换原版基于 MC 位图字体的 GuiUtilRenderComponents）
-        List<IChatComponent> list = this.wrapComponent(p_146237_1_, i);
+        List<IChatComponent> list = this.wrapComponent(withPrefix, i);
         boolean flag = this.getChatOpen();
 
         for (IChatComponent ichatcomponent : list)
@@ -677,7 +833,9 @@ public class GuiNewChat extends Gui
                 this.scroll(1);
             }
 
-            this.field_146253_i.add(0, new ChatLine(p_146237_3_, ichatcomponent, p_146237_2_));
+            ChatLine line = new ChatLine(p_146237_3_, ichatcomponent, p_146237_2_);
+            this.field_146253_i.add(0, line);
+            this.rainbowLines.put(line, rainbow);
         }
 
         while (this.field_146253_i.size() > 100)
@@ -687,7 +845,8 @@ public class GuiNewChat extends Gui
 
         if (!p_146237_4_)
         {
-            this.chatLines.add(0, new ChatLine(p_146237_3_, p_146237_1_, p_146237_2_));
+            // chatLines 存的是原始组件（供刷新重建），也走同一前缀
+            this.chatLines.add(0, new ChatLine(p_146237_3_, withPrefix, p_146237_2_));
 
             while (this.chatLines.size() > 100)
             {
@@ -701,6 +860,7 @@ public class GuiNewChat extends Gui
         this.field_146253_i.clear();
         this.resetScroll();
         this.lineAlpha.clear();
+        this.rainbowLines.clear();
 
         for (int i = this.chatLines.size() - 1; i >= 0; --i)
         {

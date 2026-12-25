@@ -29,14 +29,14 @@ package cc.polyfrost.oneconfig.config.data;
 import cc.polyfrost.oneconfig.config.Config;
 import cc.polyfrost.oneconfig.config.elements.OptionPage;
 import cc.polyfrost.oneconfig.config.migration.Migrator;
-import cc.polyfrost.oneconfig.config.data.ModCategory;
+import dev.elysia.client.module.Category;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class Mod implements Comparable<Mod> {
     @NotNull
     public final String name;
-    public final ModCategory modType;
+    public final Category modType;
     @Nullable
     public final String modIcon;
     public final int iconWidth;
@@ -49,13 +49,13 @@ public class Mod implements Comparable<Mod> {
 
     /**
      * @param name       Friendly name of the mod
-     * @param modType    Type of the mod (for example ModCategory.QOL)
+     * @param modType    Type of the mod (for example Category.COMBAT)
      * @param modIcon    Path to icon of the mod (png or svg format)
      * @param iconWidth  Width of the icon
      * @param iconHeight Height of the icon
      * @param migrator   Migrator class to port the old config
      */
-    public Mod(@NotNull String name, ModCategory modType, @Nullable String modIcon, int iconWidth, int iconHeight, @Nullable Migrator migrator) {
+    public Mod(@NotNull String name, Category modType, @Nullable String modIcon, int iconWidth, int iconHeight, @Nullable Migrator migrator) {
         this.name = name;
         this.modType = modType;
         this.modIcon = modIcon;
@@ -67,48 +67,48 @@ public class Mod implements Comparable<Mod> {
 
     /**
      * @param name     Friendly name of the mod
-     * @param modType  Type of the mod (for example ModCategory.QOL)
+     * @param modType  Type of the mod (for example Category.COMBAT)
      * @param modIcon  Path to icon of the mod (png or svg format)
      * @param migrator Migrator class to port the old config
      */
-    public Mod(String name, ModCategory modType, @Nullable String modIcon, Migrator migrator) {
+    public Mod(String name, Category modType, @Nullable String modIcon, Migrator migrator) {
         this(name, modType, modIcon, -1, -1, null);
     }
 
     /**
      * @param name       Friendly name of the mod
-     * @param modType    Type of the mod (for example ModCategory.QOL)
+     * @param modType    Type of the mod (for example Category.COMBAT)
      * @param modIcon    Path to icon of the mod (png or svg format)
      * @param iconWidth  Width of the icon
      * @param iconHeight Height of the icon
      */
-    public Mod(String name, ModCategory modType, @Nullable String modIcon, int iconWidth, int iconHeight) {
+    public Mod(String name, Category modType, @Nullable String modIcon, int iconWidth, int iconHeight) {
         this(name, modType, modIcon, iconWidth, iconHeight, null);
     }
 
     /**
      * @param name    Friendly name of the mod
-     * @param modType Type of the mod (for example ModCategory.QOL)
+     * @param modType Type of the mod (for example Category.COMBAT)
      * @param modIcon path to icon of the mod (png or svg format)
      */
-    public Mod(String name, ModCategory modType, @Nullable String modIcon) {
+    public Mod(String name, Category modType, @Nullable String modIcon) {
         this(name, modType, modIcon, -1, -1, null);
     }
 
     /**
      * @param name     Friendly name of the mod
-     * @param modType  Type of the mod (for example ModCategory.QOL)
+     * @param modType  Type of the mod (for example Category.COMBAT)
      * @param migrator Migrator class to port the old config
      */
-    public Mod(String name, ModCategory modType, @Nullable Migrator migrator) {
+    public Mod(String name, Category modType, @Nullable Migrator migrator) {
         this(name, modType, null, -1, -1, migrator);
     }
 
     /**
      * @param name    Friendly name of the mod
-     * @param modType Type of the mod (for example ModCategory.QOL)
+     * @param modType Type of the mod (for example Category.COMBAT)
      */
-    public Mod(String name, ModCategory modType) {
+    public Mod(String name, Category modType) {
         this(name, modType, null, -1, -1, null);
     }
 

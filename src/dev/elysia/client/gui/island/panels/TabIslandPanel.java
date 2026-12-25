@@ -17,6 +17,7 @@ import net.minecraft.scoreboard.ScorePlayerTeam;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.world.WorldSettings;
 
+import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -43,7 +44,7 @@ public final class TabIslandPanel {
     public static boolean tabIslandEnabled = true;
 
     // ---- 布局常量（逻辑像素）----
-    private static final float ROW_H = 17f;          // 每行高度（等宽字体下略放宽，呼吸感更好）
+    private static final float ROW_H = 20f;          // 每行高度
     private static final float NAME_SIZE = 9f;      // 玩家名字号
     private static final float PING_SIZE = 9f;      // ping 字号（与名字齐平，数字对齐更整齐）
     private static final float TITLE_SIZE = 10f;    // 标题字号
@@ -54,13 +55,13 @@ public final class TabIslandPanel {
     private static final float COL_GAP = 12f;       // 列间距
     private static final int MAX_PER_COL = 12;      // 每列最多行数
     private static final int MAX_COLS = 5;          // 最多列数
-    private static final float MIN_COL_W = 100f;    // 列最小宽度
+    private static final float MIN_COL_W = 130f;    // 列最小宽度
     private static final float NAME_PING_GAP = 8f;  // 名字与 ping 的间距
 
     // 等宽字体：名字/ping 用 Regular，标题/人数用 Bold。
     // 等宽保证每个数字/字母同宽，ping 列和名字截断不会随内容跳动。
     private static final Font FONT = Fonts.MONO;
-    private static final Font FONT_TITLE = Fonts.MONO_BOLD;
+    private static final Font FONT_TITLE = Fonts.SPACE_GROTESK_BOLD;
 
     /** ping 预留列宽（按 3 位数字算，固定不变 → 名字区宽度稳定、数字右对齐）。 */
     private static float pingColWidth() {
@@ -87,24 +88,29 @@ public final class TabIslandPanel {
     //  数据模型
     // ============================================================
 
-    /** 单个玩家条目（1.8.8 原生数据快照）。 */
     public static final class Entry {
         public final String plainName;
+        public final String suffix;          // 新增：服务器后缀，如 "[MVP+]"，无则 ""
         public final int nameColor;
         public final int ping;
         public final boolean spectator;
         public final net.minecraft.util.ResourceLocation skin;
-        /** 是否为 Dev（名字 ImNotElysia_）。 */
         public final boolean dev;
+        public final boolean bestUser;
+        public final boolean runawayDog;
 
-        Entry(String plainName, int nameColor, int ping, boolean spectator,
-              net.minecraft.util.ResourceLocation skin, boolean dev) {
+        Entry(String plainName, String suffix, int nameColor, int ping, boolean spectator,
+              net.minecraft.util.ResourceLocation skin,
+              boolean dev, boolean bestUser, boolean runawayDog) {
             this.plainName = plainName;
+            this.suffix = suffix == null ? "" : suffix;
             this.nameColor = nameColor;
             this.ping = ping;
             this.spectator = spectator;
             this.skin = skin;
             this.dev = dev;
+            this.bestUser = bestUser;
+            this.runawayDog = runawayDog;
         }
     }
 
@@ -154,8 +160,11 @@ public final class TabIslandPanel {
     //  采样
     // ============================================================
 
-    /** 当前是否应展示 Tab 岛：按住 Tab、有玩家、功能开启、单人 ≤1 人时让位原版。 */
+    /** 当前是否应展示 Tab 岛：模块开启、按住 Tab、有玩家、功能开启、单人 ≤1 人时让位原版。 */
     public static boolean shouldShow() {
+        // 模块整个关掉时必须让位原版 Tab：否则 GuiIngame 会拦截原版玩家列表，
+        // 而灵动岛本身又不画 → 按住 Tab 什么都不显示。
+        if (!dev.elysia.client.module.impl.render.DynamicIsland.INSTANCE.isEnabled()) return false;
         if (!tabIslandEnabled) return false;
         if (mc.thePlayer == null || mc.theWorld == null) return false;
         if (!mc.gameSettings.keyBindPlayerList.isKeyDown()) return false;
@@ -189,16 +198,27 @@ public final class TabIslandPanel {
             String name = displayName(info);
             String plain = EnumChatFormatting.getTextWithoutFormattingCodes(name);
             String rawName = info.getGameProfile().getName();
-            boolean dev = "ImNotElysia_".equals(rawName);
-            entries.add(new Entry(plain, firstColor(name), info.getResponseTime(),
+            String suffix = extractSuffix(info);          // ★ 新增
+
+            boolean dev        = "ImNotElysia_".equals(rawName);
+            boolean bestUser   = "Rocket_l_1".equals(rawName);
+            boolean runawayDog = "Lroz_".equals(rawName);
+
+            entries.add(new Entry(plain, suffix, firstColor(name), info.getResponseTime(),
                     info.getGameType() == WorldSettings.GameType.SPECTATOR,
-                    info.getLocationSkin(), dev));
-            maxNameW = Math.max(maxNameW, RenderUtil.getStringWidth(plain, NAME_SIZE, FONT));
+                    info.getLocationSkin(), dev, bestUser, runawayDog));
+
+            // ★ 列宽要按「前缀/名字 + 后缀」整串算
+            float rowW = RenderUtil.getStringWidth(plain, NAME_SIZE, FONT);
+            if (!suffix.isEmpty()) {
+                rowW += RenderUtil.getStringWidth(" " + suffix, NAME_SIZE, FONT);
+            }
+            maxNameW = Math.max(maxNameW, rowW);
         }
 
         // 理想列宽：头像 10 + 间距 + 名字 + 间距 + 固定 ping 列
         float idealColW = PAD_X * 2f + 10f + 4f + maxNameW + NAME_PING_GAP + pingColWidth();
-        float available = Math.max(MIN_COL_W, viewportWidth - 24f);
+        float available = Math.max(MIN_COL_W, viewportWidth - 16f);
 
         int count = entries.size();
         int cols = Math.max(1, Math.min(MAX_COLS, (count + MAX_PER_COL - 1) / MAX_PER_COL));
@@ -226,11 +246,34 @@ public final class TabIslandPanel {
     }
 
     private static String displayName(NetworkPlayerInfo info) {
+        String base;
         if (info.getDisplayName() != null) {
-            return info.getDisplayName().getFormattedText();
+            base = info.getDisplayName().getFormattedText();
+        } else {
+            base = ScorePlayerTeam.formatPlayerName(info.getPlayerTeam(),
+                    info.getGameProfile().getName());
         }
-        return ScorePlayerTeam.formatPlayerName(info.getPlayerTeam(),
-                info.getGameProfile().getName());
+        return base;
+    }
+
+    /** 取"名字之外"的部分作为服务器后缀（去掉格式码）。 */
+    private static String extractSuffix(NetworkPlayerInfo info) {
+        String full = displayName(info);
+        String plainFull = EnumChatFormatting.getTextWithoutFormattingCodes(full);
+        String rawName = info.getGameProfile().getName();
+
+        // 整串里去掉原始名字，剩下的就是前缀/后缀（常见如 "[MVP+] Player001" 或 "Player001 [MVP+]"）
+        int idx = plainFull.indexOf(rawName);
+        if (idx < 0) {
+            // 名字被格式码拆开或改名了，退化为整串当后缀（去掉玩家名本身）
+            return plainFull.equals(rawName) ? "" : plainFull;
+        }
+        String before = plainFull.substring(0, idx).trim();
+        String after = plainFull.substring(idx + rawName.length()).trim();
+
+        // 优先取"名字之后"的部分（即 suffix），没有就把前缀也拼上
+        if (!after.isEmpty()) return before.isEmpty() ? after : before + " " + after;
+        return before;
     }
 
     /** MC 16 色码（§0-§f）对应的 RGB，索引为 colorIndex。 */
@@ -345,10 +388,16 @@ public final class TabIslandPanel {
                     String displayName;
                     int nameColor;
                     if (entry.dev) {
-                        displayName = "[Dev] " + entry.plainName;
-                        nameColor = 0xFFFF7BFF;   // 紫粉色
+                        displayName = "[Dev] " + entry.plainName + suffixOf(entry);
+                        nameColor = RenderUtil.rainbowSoft();
+                    } else if (entry.bestUser) {
+                        displayName = "[BestUser] " + entry.plainName + suffixOf(entry);
+                        nameColor = 0xFFFFD54F;
+                    } else if (entry.runawayDog) {
+                        displayName = "[Runaway] " + entry.plainName + suffixOf(entry);
+                        nameColor = 0xFF9AD0FF;
                     } else {
-                        displayName = entry.plainName;
+                        displayName = entry.plainName + suffixOf(entry);
                         nameColor = entry.nameColor >= 0 ? entry.nameColor
                                 : entry.spectator ? 0xFF9AA3B2 : DynamicIslandPainter.TEXT;
                     }
@@ -357,6 +406,10 @@ public final class TabIslandPanel {
                 }
             }
         });
+    }
+
+    private static String suffixOf(Entry e) {
+        return e.suffix == null || e.suffix.isEmpty() ? "" : " " + e.suffix;
     }
 
     /** 用等宽字体测量并做省略号截断（共享的 fit 不带字体参数）。 */

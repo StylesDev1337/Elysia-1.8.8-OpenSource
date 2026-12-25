@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.ChatComponentText;
 
 public class ChatUtil extends Util {
-    private static final String pre = "§8[§bE§8]§r ";
+    private static final String pre = "§bELYSIA |  ";
 
     public static void chat(String message) {
         mc.ingameGUI.getChatGUI()

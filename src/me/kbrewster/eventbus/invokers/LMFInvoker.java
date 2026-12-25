@@ -1,7 +1,5 @@
 package me.kbrewster.eventbus.invokers;
 
-import sun.misc.Unsafe;
-
 import java.lang.invoke.*;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -11,6 +9,7 @@ public class LMFInvoker implements InvokerType {
 
     private MethodLookup lookup;
 
+    @SuppressWarnings("valuegoeshere")
     public SubscriberMethod setup(Object object, Class clazz, Class parameterClazz, Method method) throws Throwable {
         method.setAccessible(true);
         final MethodHandles.Lookup caller = lazyPrivateLookup(clazz);
@@ -41,6 +40,7 @@ public class LMFInvoker implements InvokerType {
 
     }
 
+    @SuppressWarnings("valuegoeshere")
     private MethodHandles.Lookup lazyPrivateLookup(Class clazz) throws Exception {
         if(this.lookup == null) { // try java 9 lookup
             try {
@@ -70,15 +70,21 @@ public class LMFInvoker implements InvokerType {
         JAVA_9 { // Java 9+
             @Override
             MethodHandles.Lookup privateLookup(Class clazz) throws Exception {
-                final Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
+                // sun.misc.Unsafe 走反射：编译用 --release 8，符号表里没有该内部类，
+                // 直接 import 会编译失败（行为与原实现完全一致）。
+                final Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+                final Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
                 theUnsafe.setAccessible(true);
-                final Unsafe unsafe = (Unsafe) theUnsafe.get(null);
+                final Object unsafe = theUnsafe.get(null);
                 final Field implLookup = MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP");
-                MethodHandles.publicLookup();
-                final MethodHandles.Lookup lookup = (MethodHandles.Lookup)
-                        unsafe.getObject(unsafe.staticFieldBase(implLookup), unsafe.staticFieldOffset(implLookup));
+                final Object base = unsafeClass.getMethod("staticFieldBase", Field.class)
+                        .invoke(unsafe, implLookup);
+                final long offset = (Long) unsafeClass.getMethod("staticFieldOffset", Field.class)
+                        .invoke(unsafe, implLookup);
+                final Object lookup = unsafeClass.getMethod("getObject", Object.class, long.class)
+                        .invoke(unsafe, base, offset);
 
-                return lookup.in(clazz);
+                return ((MethodHandles.Lookup) lookup).in(clazz);
             }
         };
 

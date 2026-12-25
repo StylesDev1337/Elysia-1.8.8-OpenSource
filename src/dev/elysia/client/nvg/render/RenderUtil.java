@@ -12,9 +12,12 @@ import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.WorldRenderer;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.Timer;
 import net.minecraft.util.Vec3;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.nanovg.NanoVG;
@@ -25,6 +28,16 @@ import org.lwjgl.util.glu.GLU;
 import java.awt.Color;
 import java.io.InputStream;
 import java.util.Scanner;
+
+import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL11.GL_BLEND;
+import static org.lwjgl.opengl.GL11.GL_DEPTH_TEST;
+import static org.lwjgl.opengl.GL11.GL_TEXTURE_2D;
+import static org.lwjgl.opengl.GL11.glColor4f;
+import static org.lwjgl.opengl.GL11.glDepthMask;
+import static org.lwjgl.opengl.GL11.glDisable;
+import static org.lwjgl.opengl.GL11.glEnable;
+import static org.lwjgl.opengl.GL11.glLineWidth;
 
 /**
  * 统一渲染入口 —— 一层包着 NanoVG 的壳子。
@@ -49,12 +62,12 @@ public final class RenderUtil {
     //  字体
     // ============================================================
 
-    /** 常规字重（HarmonyOS Sans，和旧自绘字体的观感一致）。 */
-    public static final Font FONT_REGULAR = Fonts.STTF;
-    /** 半粗字重（HarmonyOS Sans Bold）。 */
-    public static final Font FONT_SEMIBOLD = Fonts.STTF;
-    /** 粗体。 */
-    public static final Font FONT_BOLD = Fonts.STTF;
+    /** HUD 常规字重：Space Grotesk Medium，正文 / 数值统一用它。 */
+    public static final Font FONT_REGULAR = Fonts.SPACE_GROTESK_MEDIUM;
+    /** HUD 强调字重：Space Grotesk Bold（精简后只有 Medium / Bold 两档）。 */
+    public static final Font FONT_SEMIBOLD = Fonts.SPACE_GROTESK_BOLD;
+    /** HUD 粗体：Space Grotesk Bold，用于水印与卡片标题。 */
+    public static final Font FONT_BOLD = Fonts.SPACE_GROTESK_BOLD;
 
     private RenderUtil() {}
 
@@ -380,6 +393,37 @@ public final class RenderUtil {
         });
     }
 
+    /**
+     * 正弦波浪线：起点 (startX, centerY)，向右延伸 length px，振幅 amp、波长 period。
+     *
+     * <p>整条曲线用<b>单条 NanoVG 路径</b>一次性描边：采样步长按波长自适应
+     * （约 0.34px，每周期 64 点）+ 圆头圆角连接。相比逐段 {@link #drawLine}：
+     * 没有折角，也不会因为相邻线段半透明描边互相重叠而在接缝处叠色变亮，
+     * 高 GUI Scale 下曲线依然顺滑。
+     */
+    public static void drawWave(float startX, float centerY, float length,
+                                float amp, float period, float stroke, int color) {
+        if (length <= 0.01f || (color >>> 24) == 0 || period <= 0.01f) return;
+        final float step = Math.max(0.25f, Math.min(1f, period / 64f));
+        final double twoPi = Math.PI * 2.0;
+        NanoVGQueue.nvg(() -> {
+            long vg = NanoVGQueue.vg();
+            NanoVG.nvgBeginPath(vg);
+            NanoVG.nvgMoveTo(vg, startX, centerY);
+            for (float d = step; d < length; d += step) {
+                float py = centerY - (float) Math.sin((d / period) * twoPi) * amp;
+                NanoVG.nvgLineTo(vg, startX + d, py);
+            }
+            float endY = centerY - (float) Math.sin((length / period) * twoPi) * amp;
+            NanoVG.nvgLineTo(vg, startX + length, endY);
+            nvgStroke(vg, color);
+            NanoVG.nvgStrokeWidth(vg, Math.max(0.5f, stroke));
+            NanoVG.nvgLineCap(vg, NanoVG.NVG_ROUND);
+            NanoVG.nvgLineJoin(vg, NanoVG.NVG_ROUND);
+            NanoVG.nvgStroke(vg);
+        });
+    }
+
     // ============================================================
     //  Scissor（嵌套安全：save/intersect/restore）
     // ============================================================
@@ -446,14 +490,20 @@ public final class RenderUtil {
     /** 画带 § 格式化代码的文字（计分板行 / 聊天组件）。 */
     public static void drawStringFormatted(String text, float x, float y, int color,
                                            float size, boolean shadow) {
+        drawStringFormatted(text, x, y, color, size, shadow, FONT_REGULAR);
+    }
+
+    /** 画带 § 格式化代码的文字，可指定字体（与 measure 用同一字体，宽度才一致）。 */
+    public static void drawStringFormatted(String text, float x, float y, int color,
+                                           float size, boolean shadow, Font font) {
         if (text == null || text.isEmpty()) return;
-        float half = getTextHeight(size, FONT_REGULAR) / 2f;
+        float half = getTextHeight(size, font) / 2f;
         NanoVGQueue.nvg(() -> {
             long vg = NanoVGQueue.vg();
             if (shadow) {
-                NanoVGHelper.INSTANCE.drawTextWithFormatting(vg, text, x + 1f, y + half + 1f, 0xFF000000, size, FONT_REGULAR);
+                NanoVGHelper.INSTANCE.drawTextWithFormatting(vg, text, x + 1f, y + half + 1f, 0xFF000000, size, font);
             }
-            NanoVGHelper.INSTANCE.drawTextWithFormatting(vg, text, x, y + half, color, size, FONT_REGULAR);
+            NanoVGHelper.INSTANCE.drawTextWithFormatting(vg, text, x, y + half, color, size, font);
         });
     }
 
@@ -707,6 +757,11 @@ public final class RenderUtil {
     /** 柔和彩虹（偏灰、适合背景文字）。 */
     public static int rainbowSoft() {
         return rainbow(0, 0.35f, 0.85f);
+    }
+
+    /** {@link #rainbowSoft()} 的别名。 */
+    public static int softRainbow() {
+        return rainbowSoft();
     }
 
     /** 变暗（0.0=全黑，1.0=原色） */
@@ -1290,5 +1345,121 @@ public final class RenderUtil {
             NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, radius));
         }
         drawGradientRoundedRect(x, y, w, h, c1, c2, radius, direction);
+    }
+
+    // Entity 3D
+    public static void drawEntity(final Entity entity, final Color color) {
+        final AxisAlignedBB axisAlignedBB = getEntityAABB(entity);
+        drawAxisAlignedBB(
+                new AxisAlignedBB(axisAlignedBB.minX, axisAlignedBB.minY, axisAlignedBB.minZ, axisAlignedBB.maxX, axisAlignedBB.maxY + 0.1, axisAlignedBB.maxZ),
+                color
+        );
+    }
+
+    private static AxisAlignedBB getEntityAABB(Entity entity) {
+        final RenderManager renderManager = mc.getRenderManager();
+        final Timer timer = mc.getTimer();
+
+        final double x = entity.lastTickPosX + (entity.posX - entity.lastTickPosX) * timer.renderPartialTicks
+                - renderManager.getRenderPosX();
+        final double y = entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * timer.renderPartialTicks
+                - renderManager.getRenderPosY();
+        final double z = entity.lastTickPosZ + (entity.posZ - entity.lastTickPosZ) * timer.renderPartialTicks
+                - renderManager.getRenderPosZ();
+
+        return entity.getEntityBoundingBox()
+                .offset(-entity.posX, -entity.posY, -entity.posZ)
+                .offset(x, y, z);
+    }
+
+    public static void drawAxisAlignedBB(final AxisAlignedBB axisAlignedBB, final Color color) {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glEnable(GL_BLEND);
+        glLineWidth(2F);
+        glDisable(GL_TEXTURE_2D);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(false);
+        glColor(color);
+        drawFilledBox(axisAlignedBB);
+        glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+        glEnable(GL_TEXTURE_2D);
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(true);
+        glDisable(GL_BLEND);
+    }
+
+    public static void drawFilledBox(final AxisAlignedBB bb) {
+        final Tessellator tessellator = Tessellator.getInstance();
+        final WorldRenderer wr = tessellator.getWorldRenderer();   // 1.8.8: getWorldRenderer()
+
+        wr.begin(7, DefaultVertexFormats.POSITION);               // GL_QUADS = 7
+
+        wr.pos(bb.minX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.maxZ).endVertex();
+
+        wr.pos(bb.maxX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.maxZ).endVertex();
+
+        wr.pos(bb.minX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.minZ).endVertex();
+
+        wr.pos(bb.minX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.minZ).endVertex();
+
+        wr.pos(bb.minX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.minZ).endVertex();
+
+        wr.pos(bb.minX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.maxZ).endVertex();
+        wr.pos(bb.minX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.minX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.minZ).endVertex();
+        wr.pos(bb.maxX, bb.maxY, bb.maxZ).endVertex();
+        wr.pos(bb.maxX, bb.minY, bb.maxZ).endVertex();
+
+        tessellator.draw();
+    }
+
+    public static void glColor(final int red, final int green, final int blue, final int alpha) {
+        GL11.glColor4f(red / 255F, green / 255F, blue / 255F, alpha / 255F);
+    }
+
+    public static void glColor(final Color color) {
+        glColor(color.getRed(), color.getGreen(), color.getBlue(), color.getAlpha());
+    }
+
+    private static void glColor(final int hex) {
+        glColor(hex >> 16 & 0xFF, hex >> 8 & 0xFF, hex & 0xFF, hex >> 24 & 0xFF);
     }
 }

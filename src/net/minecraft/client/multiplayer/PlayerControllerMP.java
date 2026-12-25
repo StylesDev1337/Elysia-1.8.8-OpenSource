@@ -418,7 +418,9 @@ public class PlayerControllerMP
                 }
             }
 
-            this.netClientHandler.addToSendQueue(new C08PacketPlayerBlockPlacement(hitPos, side.getIndex(), player.inventory.getCurrentItem(), f, f1, f2));
+            // 用传入的 heldStack 而不是玩家当前手持物：静默切槽（Scaffold Silent）时客户端
+            // currentItem 不变，但 C08 仍要带上真正要放的方块栈。
+            this.netClientHandler.addToSendQueue(new C08PacketPlayerBlockPlacement(hitPos, side.getIndex(), heldStack, f, f1, f2));
 
             if (!flag && this.currentGameType != WorldSettings.GameType.SPECTATOR)
             {

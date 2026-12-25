@@ -554,7 +554,18 @@ public class ChestStealer extends Module {
                 && mc.thePlayer.openContainer instanceof ContainerChest) {
             net.minecraft.inventory.IInventory inv = ChestIslandPanel.chestInventory(mc.thePlayer.openContainer);
             ChestIslandPanel.IslandView view = ChestIslandPanel.instance().sample(inv, false, nowMs());
-            ChestIslandPanel.setActiveView(view);
+            float progress = 1f - (stealRemaining / (float) stealTotal);
+            if (progress < 0f) progress = 0f;
+            if (progress > 1f) progress = 1f;
+            if (dev.elysia.client.module.impl.render.DynamicIsland.INSTANCE.isEnabled()) {
+                ChestIslandPanel.setActiveView(view);
+                return;
+            }
+            // 灵动岛关闭：不挂岛屿，改在正在拿取的箱子上方画独立面板（白色半透明 + 顶部白色进度条）
+            ChestIslandPanel.setActiveView(null);
+            ChestIslandPanel.paintStandalone(view, progress,
+                    ChestIslandPanel.locateChestPos(inv),
+                    e.getSr().getScaledWidth(), e.getSr().getScaledHeight());
             return;
         }
 

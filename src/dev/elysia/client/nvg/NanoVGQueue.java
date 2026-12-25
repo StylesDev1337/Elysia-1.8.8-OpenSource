@@ -71,19 +71,32 @@ public final class NanoVGQueue {
 
                 GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
                 GlStateManager.disableAlpha();
+                // 单个任务抛异常不能跳过收尾：否则 glPopAttrib / nvgEndFrame 不执行，
+                // GL 属性栈每帧多压一层 → 下一帧开始刷 GL 1283 Stack overflow。
+                boolean frameBegun = false;
+                try {
+                    NanoVG.nvgBeginFrame(vg(),
+                            sr.getScaledWidth(), sr.getScaledHeight(), sr.getScaleFactor());
+                    frameBegun = true;
 
-                NanoVG.nvgBeginFrame(vg(),
-                        sr.getScaledWidth(), sr.getScaledHeight(), sr.getScaleFactor());
-
-                Runnable nvgTask;
-                while ((nvgTask = NVG_TASKS.pollFirst()) != null) {
-                    nvgTask.run();
+                    Runnable nvgTask;
+                    while ((nvgTask = NVG_TASKS.pollFirst()) != null) {
+                        nvgTask.run();
+                    }
+                } catch (Throwable t) {
+                    System.err.println("[Elysia] NanoVGQueue: nvg task failed:");
+                    t.printStackTrace();
+                } finally {
+                    if (frameBegun) {
+                        try {
+                            NanoVG.nvgEndFrame(vg);
+                        } catch (Throwable t) {
+                            t.printStackTrace();
+                        }
+                    }
+                    GlStateManager.enableAlpha();
+                    GL11.glPopAttrib();
                 }
-
-                NanoVG.nvgEndFrame(vg);
-
-                GlStateManager.enableAlpha();
-                GL11.glPopAttrib();
             }
 
             Runnable after;

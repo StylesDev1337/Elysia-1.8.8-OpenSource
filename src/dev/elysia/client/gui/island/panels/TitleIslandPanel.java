@@ -51,12 +51,23 @@ public final class TitleIslandPanel {
     private static final float MAX_WIDTH = 360f;
     private static final float RADIUS = 12f;
 
-    private static final Font FONT_TITLE = Fonts.STTF;
-    private static final Font FONT_SUB = Fonts.STTF;
+    private static final Font FONT_TITLE = Fonts.SPACE_GROTESK_BOLD;
+    private static final Font FONT_SUB = Fonts.SPACE_GROTESK_MEDIUM;
 
     // ---- 配色 ----
-    private static final int COL_TITLE = 0xFFFFFFFF;
-    private static final int COL_SUB = 0xFFB0B8C8;
+    private static int COL_TITLE = 0xFFFFFFFF;
+    private static int COL_SUB = 0xFFB0B8C8;
+
+    static {
+        applyTheme();
+        cc.polyfrost.oneconfig.internal.assets.Theme.addListener(TitleIslandPanel::applyTheme);
+    }
+
+    static void applyTheme() {
+        boolean bright = cc.polyfrost.oneconfig.internal.assets.Theme.isBright();
+        COL_TITLE = bright ? 0xFF141618 : 0xFFFFFFFF;
+        COL_SUB = bright ? 0xFF4A5060 : 0xFFB0B8C8;
+    }
 
     // ---- 原版颜色映射（§0-§f → NanoVG 颜色）----
     /**
