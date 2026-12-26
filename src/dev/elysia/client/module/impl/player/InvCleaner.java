@@ -164,46 +164,71 @@ public class InvCleaner extends Module {
 
             this.clear();
 
+            // 每个分类先算出「唯一」的最佳槽位：并列同分时只保留一个（优先身上穿的 / 快捷栏 / 最小槽位），
+            // 其余同分副本一律当垃圾清掉——旧实现把所有并列最高分都判为「最好」，
+            // 多出来的同阶盔甲和剑既不会被选中也不会进 trash，永远堆在背包里。
+            final int bestSword = InventoryUtil.findBestSwordSlot(mc.thePlayer);
+            final int bestBow = InventoryUtil.findBestBowSlot(mc.thePlayer);
+            final int[] bestArmor = new int[4];
+            for (int t = 0; t < bestArmor.length; t++) {
+                bestArmor[t] = InventoryUtil.findBestArmorSlot(mc.thePlayer, t);
+            }
+            final int[] bestTool = new int[3];
+            for (int t = 0; t < bestTool.length; t++) {
+                bestTool[t] = InventoryUtil.findBestToolSlot(mc.thePlayer, t);
+            }
+
             for (int slot = INCLUDE_ARMOR_BEGIN; slot < END; slot++) {
                 final ItemStack stack = mc.thePlayer.inventoryContainer.getSlot(slot).getStack();
+                if (stack == null) continue;
 
-                if (stack != null) {
-                    // ★ 床不参与整理（不移动、不丢弃）
-                    if (stack.getItem() instanceof ItemBed) {
-                        continue;
-                    }
+                // ★ 床不参与整理（不移动、不丢弃）
+                if (stack.getItem() instanceof ItemBed) {
+                    continue;
+                }
 
-                    if (isThrowable(stack)) {
-                        // ★ 投掷物统一排到第 9 格；固定取最小槽位保证每次扫描结果稳定
-                        if (this.bestThrowableSlot == -1) this.bestThrowableSlot = slot;
-                    } else if (stack.getItem() instanceof ItemSword && InventoryUtil.isBestSword(mc.thePlayer, stack)) {
+                if (isThrowable(stack)) {
+                    // ★ 投掷物统一排到第 9 格；固定取最小槽位保证每次扫描结果稳定
+                    if (this.bestThrowableSlot == -1) this.bestThrowableSlot = slot;
+                } else if (stack.getItem() instanceof ItemSword) {
+                    if (slot == bestSword) {
                         this.bestSwordSlot = slot;
-                    } else if (stack.getItem() instanceof ItemTool && InventoryUtil.isBestTool(mc.thePlayer, stack)) {
-                        final int toolType = InventoryUtil.getToolType(stack);
-                        if (toolType != -1 && slot != this.bestToolSlots[toolType])
-                            this.bestToolSlots[toolType] = slot;
-                    } else if (stack.getItem() instanceof ItemArmor && InventoryUtil.isBestArmor(mc.thePlayer, stack)) {
-                        final ItemArmor armor = (ItemArmor) stack.getItem();
-                        final int pieceSlot = this.bestArmorPieces[armor.armorType];
-                        if (pieceSlot == -1 || slot != pieceSlot)
-                            this.bestArmorPieces[armor.armorType] = slot;
-                    } else if (stack.getItem() instanceof ItemBow && InventoryUtil.isBestBow(mc.thePlayer, stack)) {
-                        if (slot != this.bestBowSlot)
-                            this.bestBowSlot = slot;
-                    } else if (stack.getItem() instanceof ItemAppleGold) {
-                        // 选数量最多的一叠；数量相同时取最小槽位，避免等量金苹果每 tick 被来回交换
-                        if (this.bestGappleSlot == -1 || stack.stackSize > this.bestGappleCount) {
-                            this.bestGappleSlot = slot;
-                            this.bestGappleCount = stack.stackSize;
-                        }
-                    } else if (stack.getItem() instanceof ItemEnderPearl) {
-                        // 固定取最小槽位，避免多叠珍珠时目标槽位来回换
-                        if (this.bestPearlSlot == -1) this.bestPearlSlot = slot;
-                    } else if (!this.trash.contains(slot) && !isValidStack(stack)) {
-                        if (Arrays.stream(serverItems).anyMatch(stack.getDisplayName()::contains)) continue;
-                        if (stack.getItem() instanceof ItemSkull) continue;
-                        this.trash.add(slot);
+                    } else if (!isProtected(stack)) {
+                        this.trash.add(slot);   // 重复 / 更差的剑
                     }
+                } else if (stack.getItem() instanceof ItemArmor) {
+                    final ItemArmor armor = (ItemArmor) stack.getItem();
+                    if (armor.armorType >= 0 && armor.armorType < bestArmor.length
+                            && slot == bestArmor[armor.armorType]) {
+                        this.bestArmorPieces[armor.armorType] = slot;
+                    } else if (!isProtected(stack)) {
+                        this.trash.add(slot);   // 重复 / 更差的盔甲
+                    }
+                } else if (stack.getItem() instanceof ItemTool) {
+                    final int toolType = InventoryUtil.getToolType(stack);
+                    if (toolType >= 0 && toolType < bestTool.length && slot == bestTool[toolType]) {
+                        this.bestToolSlots[toolType] = slot;
+                    } else if (!isProtected(stack)) {
+                        this.trash.add(slot);   // 重复 / 更差的工具（含镐/斧/锹）
+                    }
+                } else if (stack.getItem() instanceof ItemBow) {
+                    if (slot == bestBow) {
+                        this.bestBowSlot = slot;
+                    } else if (!isProtected(stack)) {
+                        this.trash.add(slot);   // 重复 / 更差的弓
+                    }
+                } else if (stack.getItem() instanceof ItemAppleGold) {
+                    // 选数量最多的一叠；数量相同时取最小槽位，避免等量金苹果每 tick 被来回交换
+                    if (this.bestGappleSlot == -1 || stack.stackSize > this.bestGappleCount) {
+                        this.bestGappleSlot = slot;
+                        this.bestGappleCount = stack.stackSize;
+                    }
+                } else if (stack.getItem() instanceof ItemEnderPearl) {
+                    // 固定取最小槽位，避免多叠珍珠时目标槽位来回换
+                    if (this.bestPearlSlot == -1) this.bestPearlSlot = slot;
+                } else if (!this.trash.contains(slot) && !isValidStack(stack)) {
+                    if (isProtected(stack)) continue;
+                    this.trash.add(slot);
                 }
             }
 
@@ -241,6 +266,14 @@ public class InvCleaner extends Module {
             if (this.dropItem(this.trash)) return;
             this.sortItems(true);
         }
+    }
+
+    /** 服务器小道具（菜单/商城物品，按名字匹配）与玩家头颅：永远不当垃圾丢弃。 */
+    private boolean isProtected(ItemStack stack) {
+        if (stack == null) return true;
+        if (stack.getItem() instanceof ItemSkull) return true;
+        final String name = stack.getDisplayName();
+        return name != null && Arrays.stream(serverItems).anyMatch(name::contains);
     }
 
     /** 是否是投掷物（鸡蛋 / 雪球）。 */
@@ -327,7 +360,7 @@ public class InvCleaner extends Module {
             ItemStack targetStack = getStackAt(target);
             boolean satisfied = src != null && targetStack != null
                     && targetStack.getItem() instanceof ItemSword
-                    && InventoryUtil.getItemDamage(targetStack) >= InventoryUtil.getItemDamage(src);
+                    && InventoryUtil.getSwordScore(targetStack) >= InventoryUtil.getSwordScore(src);
             if (!satisfied) {
                 if (moveItems) {
                     this.putItemInSlot(target, this.bestSwordSlot);

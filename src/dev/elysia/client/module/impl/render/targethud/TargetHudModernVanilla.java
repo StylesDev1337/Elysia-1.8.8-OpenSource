@@ -1,6 +1,7 @@
 package dev.elysia.client.module.impl.render.targethud;
 
-import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
+import dev.elysia.client.module.impl.render.HUD;
+import dev.elysia.client.nvg.NanoVGHelper;
 import dev.elysia.client.nvg.render.RenderUtil;
 
 /**
@@ -17,8 +18,8 @@ public final class TargetHudModernVanilla extends TargetHudStyle {
         if (oy <= -H) return;
         float cy = y + oy;
 
-        blurBackground(x, cy, W, H, 8f, 0x66141414);
-        RenderUtil.drawRoundedRect(x + 1f, cy + 1f, W - 2f, H - 2f, 7f, 0x30141414);
+        blurBackground(x, cy, W, H, 8f, HUD.panelBg());   // 主题底色：Dark 10% 黑 / Light 10% 白 + blur
+        RenderUtil.drawRoundedRect(x + 1f, cy + 1f, W - 2f, H - 2f, 7f, HUD.panelHeaderBg());
         TargetHudUtil.drawFace(player, x + 8f, cy + 6f, 28f);
 
         String name = player != null ? player.getName() : "";

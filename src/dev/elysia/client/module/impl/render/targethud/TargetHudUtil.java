@@ -1,8 +1,8 @@
 package dev.elysia.client.module.impl.render.targethud;
 
 import dev.elysia.client.nvg.NanoVGQueue;
-import cc.polyfrost.oneconfig.renderer.font.Font;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.font.Font;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
@@ -117,6 +117,14 @@ public final class TargetHudUtil {
         int img = -1;
     }
 
+    /** 按纹理位置缓存已解码的皮肤图像，避免每帧重建 BufferedImage / 重传 GPU 纹理。 */
+    private static final Map<ResourceLocation, SkinSnapshot> SKIN_SNAPSHOTS = new HashMap<>();
+
+    private static final class SkinSnapshot {
+        Object sourceKey;
+        BufferedImage image;
+    }
+
     /** 在 (x, y) 处绘制 size 大小的玩家头像；皮肤未就绪时静默跳过，下一帧重试。 */
     public static void drawFace(AbstractClientPlayer player, float x, float y, float size) {
         if (player == null || mc.getTextureManager() == null) return;
@@ -178,21 +186,42 @@ public final class TargetHudUtil {
             tex = null;
         }
 
+        if (SKIN_SNAPSHOTS.size() > 64) SKIN_SNAPSHOTS.clear();
+        SkinSnapshot snap = SKIN_SNAPSHOTS.get(loc);
+        if (snap == null) {
+            snap = new SkinSnapshot();
+            SKIN_SNAPSHOTS.put(loc, snap);
+        }
+
         if (tex instanceof ThreadDownloadImageData && SKIN_IMAGE_FIELD != null) {
             try {
-                return (BufferedImage) SKIN_IMAGE_FIELD.get(tex);
+                BufferedImage img = (BufferedImage) SKIN_IMAGE_FIELD.get(tex);
+                if (img != null) {
+                    snap.sourceKey = img;
+                    snap.image = img;
+                }
+                return img;
             } catch (Exception e) {
                 return null;
             }
         }
         if (tex instanceof DynamicTexture) {
-            return imageFromData(((DynamicTexture) tex).getTextureData());
+            int[] data = ((DynamicTexture) tex).getTextureData();
+            if (data == snap.sourceKey && snap.image != null) return snap.image;
+            BufferedImage img = imageFromData(data);
+            snap.sourceKey = data;
+            snap.image = img;
+            return img;
         }
 
-        // 默认皮肤（steve/alex）：纹理对象可能是 SimpleTexture，直接读资源像素
+        // 默认皮肤（steve/alex）：静态资源，按纹理对象缓存一次
+        if (snap.sourceKey == tex && snap.image != null) return snap.image;
         try {
             int[] data = TextureUtil.readImageData(mc.getResourceManager(), loc);
-            return data == null ? null : imageFromData(data);
+            BufferedImage img = data == null ? null : imageFromData(data);
+            snap.sourceKey = tex;
+            snap.image = img;
+            return img;
         } catch (Exception e) {
             return null; // 皮肤尚未下载完成，下一帧重试
         }

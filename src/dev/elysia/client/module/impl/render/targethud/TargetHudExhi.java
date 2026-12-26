@@ -1,5 +1,6 @@
 package dev.elysia.client.module.impl.render.targethud;
 
+import dev.elysia.client.module.impl.render.HUD;
 import dev.elysia.client.nvg.NanoVGQueue;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.render.ItemUtil;
@@ -78,7 +79,10 @@ public final class TargetHudExhi extends TargetHudStyle {
         final float cx = x + PAD;
         final float cy = y + PAD + oy;
 
-        // 1) NanoVG：五层描边卡片（底层）
+        // 0) 主题毛玻璃底：Dark 10% 黑 / Light 10% 白 + blur（GL 队列先于 NVG 帧）
+        blurBackground(cx - PAD, cy - PAD, rw + PAD * 2f, H + PAD * 2f, 0f, HUD.panelBg());
+
+        // 1) NanoVG：五层描边卡片（底层，仅描边，不填充）
         drawBorders(cx, cy, rw);
 
         // 2) NanoVG：名字（本地 39,2 → bx+37）
@@ -131,11 +135,12 @@ public final class TargetHudExhi extends TargetHudStyle {
     // ============================================================
 
     private static void drawBorders(float cx, float cy, float rw) {
-        bordered(cx - 2.5f, cy - 2.5f, rw + 5f, H + 5f, 0.5f, gray(60), gray(10));
-        bordered(cx - 1.5f, cy - 1.5f, rw + 3f, H + 3f, 1.5f, gray(60), gray(40));
-        bordered(cx, cy, rw, H, 0.5f, gray(22), gray(60));
-        bordered(cx + 2f, cy + 2f, 38f, H - 4f, 0.5f, 0x00000000, gray(10));
-        bordered(cx + 2.5f, cy + 2.5f, 37.5f, H - 5f, 0.5f, gray(17), gray(48));
+        // 填充层全部透明（底色统一由 blurBackground 的主题色层提供），只保留五层描边
+        bordered(cx - 2.5f, cy - 2.5f, rw + 5f, H + 5f, 0.5f, 0, gray(10));
+        bordered(cx - 1.5f, cy - 1.5f, rw + 3f, H + 3f, 1.5f, 0, gray(40));
+        bordered(cx, cy, rw, H, 0.5f, 0, gray(60));
+        bordered(cx + 2f, cy + 2f, 38f, H - 4f, 0.5f, 0, gray(10));
+        bordered(cx +2.5f, cy + 2.5f, 37.5f, H - 5f, 0.5f, 0, gray(48));
     }
 
     /** 灰度颜色（Orbit Colors.getColor(brightness)）。 */

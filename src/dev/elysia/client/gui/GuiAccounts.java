@@ -3,8 +3,8 @@ package dev.elysia.client.gui;
 import dev.elysia.client.ElysiaClient;
 import dev.elysia.client.account.MicrosoftLoginManager;
 import dev.elysia.client.account.SessionSetter;
-import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
 import dev.elysia.client.nvg.NanoVGQueue;
+import dev.elysia.client.nvg.render.BlurRenderer;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.Animation;
 import net.minecraft.client.Minecraft;
@@ -41,10 +41,14 @@ public class GuiAccounts extends GuiScreen {
             new ResourceLocation("textures/gui/title/background/panorama_5.png")
     };
 
-    private static final int TEXT = 0xFFE8EAEE;
-    private static final int TEXT_DIM = 0xFF9AA0AC;
-    private static final int ACCENT = 0xFF4A90D9;
-    private static final int ACCENT_LIGHT = 0xFF6AAEF0;
+    // 与 CustomMainMenu 一致的黑白灰体系：#202020 底板 + 白色悬停雾感，无描边
+    private static final int TEXT = 0xFFFFFFFF;
+    private static final int TEXT_DIM = 0xFF9A9A9A;
+    private static final int ACCENT = 0xFFE0E0E0;
+    private static final int SURFACE      = 0x8C202020;   // 原 0xC8
+    private static final int SURFACE_SOFT = 0x66202020;   // 原 0x99
+    private static final int SURFACE_DARK = 0x66181818;   // 原 0x99
+    private static final int SHADOW = 0x6E000000;
     private static final int COLOR_OK = 0xFF55D98A;
     private static final int COLOR_WARN = 0xFFF2C14E;
     private static final int COLOR_ERR = 0xFFE06C6C;
@@ -269,19 +273,17 @@ public class GuiAccounts extends GuiScreen {
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
-        // 全景背景
-        GlStateManager.disableAlpha();
-//        renderSkybox(mouseX, mouseY, partialTicks);
+        // 壁纸 + 全屏柔化（与 CustomMainMenu 一致：GL 任务在 NanoVG 帧前执行）
         ElysiaClient.INSTANCE.wallpaperEngine.render(this.width, this.height);
-        GlStateManager.enableAlpha();
+        if (BlurRenderer.isAvailable()) {
+            final float w = width, h = height;
+            NanoVGQueue.gl(() -> BlurRenderer.render(0f, 0f, w, h, 0f));
+        }
 
-        // 压暗遮罩
-        RenderUtil.drawRect(0, 0, width, height, 0x70000000);
-
-        // 面板：阴影 + 毛玻璃 + 细描边
-        RenderUtil.drawDropShadow(panelX, panelY, panelW, panelH, 14f, 2f, 18f, 0x8A000000);
-        RenderUtil.drawRoundedRectWithBlur(panelX, panelY, panelW, panelH, 16f, 0xC8101018);
-        RenderUtil.drawRoundedOutline(panelX, panelY, panelW, panelH, 16f, 1f, 0, 0x26FFFFFF);
+        // 不做全屏压暗，与 CustomMainMenu 一致，直接透出壁纸
+        // 面板：柔和投影 + 半透明 #202020 底板，无描边
+        RenderUtil.drawDropShadow(panelX, panelY, panelW, panelH, 14f, 2f, 6f, SHADOW);
+        RenderUtil.drawRoundedRectWithBlur(panelX, panelY, panelW, panelH, 6f, SURFACE);
 
         drawHeader();
         drawCurrentCard();
@@ -316,9 +318,8 @@ public class GuiAccounts extends GuiScreen {
         float pillX = panelX + panelW - 18f - pillW;
         float pillY = hy + (storeHeaderH - pillH) / 2f - 2f;
 
-        RenderUtil.drawRoundedRect(pillX, pillY, pillW, pillH, pillH / 2f, RenderUtil.withAlpha(pillColor, 0.14f));
-        RenderUtil.drawRoundedOutline(pillX, pillY, pillW, pillH, pillH / 2f, 1f, 0,
-                RenderUtil.withAlpha(pillColor, 0.35f));
+        RenderUtil.drawRoundedRect(pillX, pillY, pillW, pillH, pillH / 2f,
+                RenderUtil.withAlpha(0xFFFFFF, saved ? 0.14f : 0.07f));
         RenderUtil.drawCircle(pillX + 10f, pillY + pillH / 2f, 2.6f, pillColor);
         RenderUtil.drawString(pillText, pillX + 17f,
                 pillY + (pillH - RenderUtil.getStringHeight(9.5f)) / 2f,
@@ -330,17 +331,15 @@ public class GuiAccounts extends GuiScreen {
     }
 
     private void drawCurrentCard() {
-        RenderUtil.drawRoundedRect(cardX, cardY, cardW, cardH, 10f, 0x14FFFFFF);
-        RenderUtil.drawRoundedOutline(cardX, cardY, cardW, cardH, 10f, 1f, 0, 0x14FFFFFF);
+        RenderUtil.drawDropShadow(cardX, cardY, cardW, cardH, 8f, 1f, 8f, 0x3D000000);
+        RenderUtil.drawRoundedRect(cardX, cardY, cardW, cardH, 8f, SURFACE_SOFT);
 
         String username = Minecraft.getMinecraft().getSession().getUsername();
         float avatarR = compact ? 11f : 13f;
         float avatarCx = cardX + 14f + avatarR;
         float avatarCy = cardY + cardH / 2f;
 
-        RenderUtil.drawCircle(avatarCx, avatarCy, avatarR, RenderUtil.withAlpha(ACCENT, 0.28f));
-        RenderUtil.drawRoundedOutline(avatarCx - avatarR, avatarCy - avatarR, avatarR * 2f, avatarR * 2f,
-                avatarR, 1f, 0, RenderUtil.withAlpha(ACCENT, 0.55f));
+        RenderUtil.drawCircle(avatarCx, avatarCy, avatarR, RenderUtil.withAlpha(0xFFFFFF, 0.14f));
 
         String initial = username.isEmpty() ? "?" : username.substring(0, 1).toUpperCase();
         float iw = RenderUtil.getStringWidth(initial, compact ? 11f : 12f, RenderUtil.FONT_SEMIBOLD);
@@ -363,10 +362,14 @@ public class GuiAccounts extends GuiScreen {
         drawSectionLabel("OFFLINE ACCOUNT", fieldX + 2f, storeLabelOffY);
 
         boolean focused = offlineName != null && offlineName.isFocused();
-        RenderUtil.drawRoundedRect(fieldX, fieldY, fieldW, fieldH, 8f,
-                focused ? 0x99141620 : 0x660E1016);
-        RenderUtil.drawRoundedOutline(fieldX, fieldY, fieldW, fieldH, 8f, 1f, 0,
-                focused ? RenderUtil.withAlpha(ACCENT, 0.9f) : 0x22FFFFFF);
+        RenderUtil.drawDropShadow(fieldX, fieldY, fieldW, fieldH, 7f, 1f, 6f,
+                focused ? 0x55000000 : 0x33000000);
+        RenderUtil.drawRoundedRect(fieldX, fieldY, fieldW, fieldH, 6f,
+                focused ? SURFACE : SURFACE_DARK);
+        if (focused) {
+            RenderUtil.drawRoundedRect(fieldX, fieldY, fieldW, fieldH, 6f,
+                    RenderUtil.withAlpha(0xFFFFFF, 0.06f));
+        }
     }
 
     private void drawMicrosoftSection() {
@@ -374,8 +377,8 @@ public class GuiAccounts extends GuiScreen {
     }
 
     private void drawStatusBox() {
-        RenderUtil.drawRoundedRect(boxX, boxY, boxW, boxH, 10f, 0x33000000);
-        RenderUtil.drawRoundedOutline(boxX, boxY, boxW, boxH, 10f, 1f, 0, 0x14FFFFFF);
+        RenderUtil.drawDropShadow(boxX, boxY, boxW, boxH, 8f, 1f, 8f, 0x3D000000);
+        RenderUtil.drawRoundedRect(boxX, boxY, boxW, boxH, 8f, SURFACE_DARK);
 
         Tone tone = statusTone;
         String code = statusCode;
@@ -436,29 +439,33 @@ public class GuiAccounts extends GuiScreen {
         float t = Animation.easeOutCubic(b.hover.get());
         float alpha = b.enabled ? 1f : 0.4f;
 
-        float r = 8f;
+        float r = 6f;
+
+        // 所有按钮统一用投影区分层次，不画 outline
+        RenderUtil.drawDropShadow(b.x, b.y, b.w, b.h, 8f, 1f, r,
+                RenderUtil.withAlpha(0xFF000000, (0.22f + 0.25f * t) * alpha));
 
         switch (b.style) {
             case PRIMARY: {
-                int c1 = RenderUtil.interpolateColor(ACCENT, 0xFF7DBBFF, t);
-                int c2 = RenderUtil.interpolateColor(ACCENT_LIGHT, 0xFF93C8FF, t);
-                RenderUtil.drawGradientRoundedRect(b.x, b.y, b.w, b.h,
-                        RenderUtil.withAlpha(c1, alpha), RenderUtil.withAlpha(c2, alpha),
-                        r, NanoVGHelper.GradientDirection.RIGHT);
-                // 顶部细高光
-                RenderUtil.drawRoundedRect(b.x + 1f, b.y + 1f, b.w - 2f, 1f, 0.5f,
-                        RenderUtil.withAlpha(0xFFFFFFFF, 0.16f * alpha));
+                // 主操作：比普通按钮略亮的半透明底 + 悬停白雾
+                int base = RenderUtil.interpolateColor(0x662A2A2A, 0x80383838, t);
+                RenderUtil.drawRoundedRect(b.x, b.y, b.w, b.h, r,
+                        RenderUtil.withAlpha(base, alpha));
+                if (t > 0.01f) {
+                    RenderUtil.drawRoundedRect(b.x, b.y, b.w, b.h, r,
+                            RenderUtil.withAlpha(0xFFFFFFFF, 0.10f * t * alpha));
+                }
                 int lc = RenderUtil.withAlpha(0xFFFFFFFF, alpha);
-                drawCenteredLabel(b.label, b.x + b.w / 2f, b.y + b.h / 2f, lc, 11.5f, true);
+                drawCenteredLabel(b.label, b.x + b.w / 2f, b.y + b.h / 2f, lc, 11f, true);
                 break;
             }
             case SECONDARY: {
-                int fill = RenderUtil.withAlpha(0xFFFFFFFF, (0.10f + 0.08f * t) * alpha);
-                int outline = RenderUtil.interpolateColor(
-                        RenderUtil.withAlpha(0xFFFFFF, 0.18f * alpha),
-                        RenderUtil.withAlpha(0x4A90D9, 0.85f * alpha), t);
-                RenderUtil.drawRoundedRect(b.x, b.y, b.w, b.h, r, fill);
-                RenderUtil.drawRoundedOutline(b.x, b.y, b.w, b.h, r, 1f, 0, outline);
+                RenderUtil.drawRoundedRect(b.x, b.y, b.w, b.h, r,
+                        RenderUtil.withAlpha(0x55202020, alpha));
+                if (t > 0.01f) {
+                    RenderUtil.drawRoundedRect(b.x, b.y, b.w, b.h, r,
+                            RenderUtil.withAlpha(0xFFFFFF, 0.16f * t * alpha));
+                }
                 int lc = RenderUtil.interpolateColor(
                         RenderUtil.withAlpha(TEXT, 0.92f * alpha),
                         RenderUtil.withAlpha(0xFFFFFFFF, alpha), t);
@@ -468,11 +475,11 @@ public class GuiAccounts extends GuiScreen {
             case DANGER: {
                 if (t > 0.01f) {
                     RenderUtil.drawRoundedRect(b.x, b.y, b.w, b.h, r,
-                            RenderUtil.withAlpha(COLOR_ERR, 0.14f * t * alpha));
+                            RenderUtil.withAlpha(0xFFFFFFFF, 0.08f * t * alpha));
                 }
                 int lc = RenderUtil.interpolateColor(
                         RenderUtil.withAlpha(0xFFC48A8A, alpha),
-                        RenderUtil.withAlpha(0xFFFF9E9E, alpha), t);
+                        RenderUtil.withAlpha(0xFFFFFFFF, alpha), t);
                 drawCenteredLabel(b.label, b.x + b.w / 2f, b.y + b.h / 2f, lc, 10.5f, false);
                 break;
             }

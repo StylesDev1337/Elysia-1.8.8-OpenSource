@@ -1,6 +1,8 @@
 package dev.elysia.client.module.impl.combat;
 
 import dev.elysia.client.event.Event;
+import dev.elysia.client.event.PacketType;
+import dev.elysia.client.event.events.PacketEvent;
 import dev.elysia.client.event.events.RenderWorldLastEvent;
 import dev.elysia.client.event.events.UpdateEvent;
 import dev.elysia.client.event.events.WorldEvent;
@@ -29,6 +31,7 @@ import net.minecraft.network.play.client.C03PacketPlayer;
 import net.minecraft.network.play.client.C07PacketPlayerDigging;
 import net.minecraft.network.play.client.C08PacketPlayerBlockPlacement;
 import net.minecraft.network.play.client.C0APacketAnimation;
+import net.minecraft.network.play.server.S08PacketPlayerPosLook;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.Vec3;
@@ -61,12 +64,26 @@ public class TPAura extends Module {
     public static final TPAura INSTANCE = new TPAura();
 
     // ---- 基础 ----
-    public final Slider cps = new Slider("CPS", 20f, 1f, 20f, 1f);
-    public final Slider multiPacket = new Slider("MultiPacket", 1f, 1f, 150f, 1f);
+    /** 对齐 FDPClient 的 5~8 CPS 节奏，避免机械高频出刀。 */
+    public final Slider cps = new Slider("CPS", 6f, 1f, 20f, 1f);
+    /** 1.8 服务端攻击冷却由客户端节奏决定，连发只会多送包，默认 1。 */
+    public final Slider multiPacket = new Slider("MultiPacket", 1f, 1f, 3f, 1f);
     public final Switch packetSpoofer = new Switch("PacketSpoofer", "", true);
     public final Slider maxTarget = new Slider("MaxTarget", 1f, 1f, 8f, 1f);
-    public final Slider range = new Slider("Range", 30f, 10f, 70f, 1f);
+    /** 选目标距离；实际落点永远停在目标 SAFE_DISTANCE 格外。 */
+    public final Slider range = new Slider("Range", 12f, 4f, 25f, 1f);
     public final Slider fov = new Slider("Fov", 180f, 0f, 180f, 1f);
+
+    // ---- 发包安全预算（对齐 FDPClient InfiniteAura）----
+    /**
+     * NetHandlerPlayServer.processUseEntity 的 C02 判定是 6 格（36.0），视线遮挡 3 格（9.0），
+     * 而玩家近战互打只有 3 格。落在 4~5 格 = 能打到对方、对方打不到你。
+     */
+    private static final double SAFE_DISTANCE = 4.2;
+    private static final double MAX_STEP_DISTANCE = 5.0;
+    private static final int MAX_PACKETS_PER_ATTACK = 20;
+    private static final int MAX_PACKETS_PER_TICK = 28;
+    private static final int MAX_PATH_POINTS = 10;
 
     // ---- 挥手 / 攻击 ----
     public final Dropdown swing = new Dropdown("Swing", "Normal", "Normal", "Packet", "None");
@@ -86,7 +103,10 @@ public class TPAura extends Module {
     public final Switch debug = new Switch("Debug", "", true);
 
     // ---- 运行时状态 ----
-    private int tickCounter;
+    private long lastAttackTime;
+    private int packetsUsedThisTick;
+    private long lastFailTime;
+    private String lastFailReason;
     private boolean isBlocking;
     private boolean blockingStatus;
     private boolean localBlock;
@@ -113,7 +133,10 @@ public class TPAura extends Module {
 
     @Override
     protected void onEnable() {
-        tickCounter = 0;
+        lastAttackTime = 0L;
+        packetsUsedThisTick = 0;
+        lastFailTime = 0L;
+        lastFailReason = null;
         blockingStatus = false;
         isBlocking = false;
         attackRecords.clear();
@@ -123,7 +146,8 @@ public class TPAura extends Module {
     protected void onDisable() {
         unblockVanilla();
         isBlocking = false;
-        tickCounter = 0;
+        lastAttackTime = 0L;
+        packetsUsedThisTick = 0;
         lastTarget = null;
         attackRecords.clear();
         clearLocalBlock();
@@ -143,6 +167,7 @@ public class TPAura extends Module {
     @Event
     public void onUpdate(UpdateEvent event) {
         if (mc.thePlayer == null || mc.theWorld == null) return;
+        packetsUsedThisTick = 0;
 
         // 每 tick 静默把头锁向最后命中的目标（和 NightX 的 faceLook 一样带限速）
         if (lastTarget != null && rotations.isEnabled()) {
@@ -174,13 +199,21 @@ public class TPAura extends Module {
             it.remove();
         }
 
-        // CPS 节拍：20/CPS 个 tick 出一次手
-        tickCounter++;
+        // 按毫秒节流而非 tick 计数，CPS 更接近真实点击（FDP 5~8 CPS）
         int cpsValue = Math.max(1, Math.min(20, cps.getValue().intValue()));
-        double ticksPerAttack = 20.0 / (double) cpsValue;
-        if ((double) tickCounter >= ticksPerAttack) {
-            runAttack();
-            tickCounter = 0;
+        long interval = 1000L / cpsValue;
+        if (now - lastAttackTime >= interval) {
+            if (runAttack()) lastAttackTime = now;
+        }
+    }
+
+    /** 服务端拉回玩家（S08）时短暂停手，避免在错误的服务端位置上继续发包。 */
+    @Event
+    public void onPacket(PacketEvent event) {
+        if (event.getType() != PacketType.RECEIVE) return;
+        if (event.getPacket() instanceof S08PacketPlayerPosLook) {
+            lastAttackTime = System.currentTimeMillis() + 200L;
+            lastTarget = null;
         }
     }
 
@@ -202,8 +235,8 @@ public class TPAura extends Module {
     //  出刀
     // ============================================================
 
-    private void runAttack() {
-        if (mc.thePlayer == null || mc.theWorld == null) return;
+    private boolean runAttack() {
+        if (mc.thePlayer == null || mc.theWorld == null) return false;
 
         List<EntityLivingBase> targets = new ArrayList<EntityLivingBase>();
         int entityCount = 0;
@@ -217,6 +250,8 @@ public class TPAura extends Module {
             if (!Target.isTarget(entity)) continue;
             if (mc.thePlayer.getDistanceToEntity(entity) > rangeValue) continue;
             if (fovValue < 180.0f && RotationUtil.getRotationDifference(entity) > (double) fovValue) continue;
+            // 刚挨打的目标处于无敌帧，强行出刀只会被吞包
+            if (((EntityLivingBase) entity).hurtTime > 8) continue;
             if (entityCount >= maxTargets) break;
             if (autoBlock.isEnabled()) {
                 isBlocking = true;
@@ -230,21 +265,21 @@ public class TPAura extends Module {
             isBlocking = false;
             unblockVanilla();
             clearLocalBlock();
-            return;
+            return false;
         }
 
-        // 血量升序：优先打残血
+        // 距离升序：优先打近的，和 FDP 的 Priority=Distance 一致
         if (targets.size() > 1) {
             targets.sort(new Comparator<EntityLivingBase>() {
                 @Override
                 public int compare(EntityLivingBase a, EntityLivingBase b) {
-                    return Float.compare(a.getHealth(), b.getHealth());
+                    return Float.compare(mc.thePlayer.getDistanceToEntity(a), mc.thePlayer.getDistanceToEntity(b));
                 }
             });
         }
 
-        // CriticalFix 开启 -> 位置包 onGround=false，让服务端判定为下落中的暴击
-        boolean groundState = !criticalFix.isEnabled();
+        boolean hitAny = false;
+        boolean ground = mc.thePlayer.onGround;
 
         for (EntityLivingBase target : targets) {
             double[] predicted = calculatePredictedPos(target, 1.0f);
@@ -257,20 +292,49 @@ public class TPAura extends Module {
             double motZ = target.posZ - target.lastTickPosZ;
             double currentSpeed = Math.sqrt(motX * motX + motY * motY + motZ * motZ);
 
-            ArrayList<dev.elysia.client.util.pathfinder.Vec3> path = MainPathFinder.computePath(
+            ArrayList<dev.elysia.client.util.pathfinder.Vec3> rawPath = MainPathFinder.computePath(
                     new dev.elysia.client.util.pathfinder.Vec3(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ),
                     new dev.elysia.client.util.pathfinder.Vec3(finalX, finalY, finalZ));
+            if (rawPath.isEmpty()) {
+                reportFail("Path not found (寻路失败，已跳过攻击)");
+                continue;
+            }
+            dev.elysia.client.util.pathfinder.Vec3 endNode = rawPath.get(rawPath.size() - 1);
+            double endDist = Math.sqrt(endNode.squareDistanceTo(
+                    new dev.elysia.client.util.pathfinder.Vec3(finalX, finalY, finalZ)));
+            if (endDist > 1.5) {
+                reportFail("Path missed target (寻路终点偏离，已跳过攻击)");
+                continue;
+            }
 
-            // 1) 去程：把服务端上的玩家位置沿路径挪到目标身边
-            for (dev.elysia.client.util.pathfinder.Vec3 vec : path) {
-                sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(vec.getX(), vec.getY(), vec.getZ(), groundState));
+            ArrayList<Vec3> path = expandPath(rawPath, MAX_STEP_DISTANCE,
+                    mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, finalX, finalY, finalZ);
+            if (path == null || path.size() > MAX_PATH_POINTS) {
+                reportFail("Path too long (路径过长，已跳过攻击)");
+                continue;
+            }
+
+            int multiplier = Math.max(1, Math.min(3, multiPacket.getValue().intValue()));
+            boolean spoofer = packetSpoofer.isEnabled() && multiplier > 1;
+            int attackPackets = spoofer ? multiplier + 1 : multiplier * 2 + 2;
+            int totalPackets = path.size() * 2 + attackPackets + 2;
+            if (totalPackets > MAX_PACKETS_PER_ATTACK
+                    || packetsUsedThisTick + totalPackets > MAX_PACKETS_PER_TICK) {
+                reportFail("Packet budget exceeded (发包过多，已跳过攻击)");
+                continue;
+            }
+            packetsUsedThisTick += totalPackets;
+
+            // 1) 去程：走正常发包队列（与 FDP 的 addToSendQueue 一致），onGround 保持真实值
+            for (Vec3 vec : path) {
+                sendPacket(new C03PacketPlayer.C04PacketPlayerPosition(vec.xCoord, vec.yCoord, vec.zCoord, ground));
             }
 
             lastTarget = target;
 
-            // 2) 攻击
-            int multiplier = multiPacket.getValue().intValue();
-            if (packetSpoofer.isEnabled() && multiplier > 1) {
+            // 2) 攻击：必须免事件直发！否则 Crits 监听 C02 会插入「本地坐标」C04，
+            //    把服务端玩家从目标身边瞬间拉回原地，C02 因距离超过 6 格直接被服务端吞掉。
+            if (spoofer) {
                 sendPacketNoEvent(new C0APacketAnimation());
                 for (int i = 0; i < multiplier; i++) {
                     sendPacketNoEvent(new C02PacketUseEntity(target, C02PacketUseEntity.Action.ATTACK));
@@ -279,7 +343,7 @@ public class TPAura extends Module {
                 String swingMode = swing.getMode() == null ? "normal" : swing.getMode().toLowerCase(Locale.ROOT);
                 for (int i = 0; i < multiplier; i++) {
                     if (newAttack.isEnabled()) {
-                        sendPacket(new C02PacketUseEntity(target, C02PacketUseEntity.Action.ATTACK));
+                        sendPacketNoEvent(new C02PacketUseEntity(target, C02PacketUseEntity.Action.ATTACK));
                     }
                     if ("normal".equals(swingMode)) {
                         mc.thePlayer.swingItem();
@@ -287,7 +351,7 @@ public class TPAura extends Module {
                         sendPacketNoEvent(new C0APacketAnimation());
                     }
                     if (!newAttack.isEnabled()) {
-                        sendPacket(new C02PacketUseEntity(target, C02PacketUseEntity.Action.ATTACK));
+                        sendPacketNoEvent(new C02PacketUseEntity(target, C02PacketUseEntity.Action.ATTACK));
                     }
                 }
             }
@@ -304,12 +368,52 @@ public class TPAura extends Module {
             attackRecords.add(new AttackRecord(target, new Vec3(finalX, finalY, finalZ),
                     System.currentTimeMillis(), path.size(), currentSpeed));
 
-            // 4) 回程：沿反向路径把位置包发回原点
+            // 4) 回程：沿反向路径把位置包发回本地真实坐标
             for (int i = path.size() - 1; i >= 0; i--) {
-                dev.elysia.client.util.pathfinder.Vec3 vec = path.get(i);
-                sendPacketNoEvent(new C03PacketPlayer.C04PacketPlayerPosition(vec.getX(), vec.getY(), vec.getZ(), groundState));
+                Vec3 vec = path.get(i);
+                sendPacket(new C03PacketPlayer.C04PacketPlayerPosition(vec.xCoord, vec.yCoord, vec.zCoord, ground));
             }
+            hitAny = true;
         }
+        return hitAny;
+    }
+
+    /** 把折线压缩结果拆成每步不超过 maxStep 的安全位置序列，首尾对齐真实起点与预测落点。 */
+    private static ArrayList<Vec3> expandPath(ArrayList<dev.elysia.client.util.pathfinder.Vec3> compact,
+                                              double maxStep, double startX, double startY, double startZ,
+                                              double endX, double endY, double endZ) {
+        ArrayList<Vec3> out = new ArrayList<Vec3>();
+        if (compact.isEmpty()) return out;
+        Vec3 prev = new Vec3(startX, startY, startZ);
+        out.add(prev);
+        for (int i = 0; i < compact.size(); i++) {
+            dev.elysia.client.util.pathfinder.Vec3 node = compact.get(i);
+            Vec3 cur = (i == compact.size() - 1)
+                    ? new Vec3(endX, endY, endZ)
+                    : new Vec3(node.getX(), node.getY(), node.getZ());
+            double dx = cur.xCoord - prev.xCoord;
+            double dy = cur.yCoord - prev.yCoord;
+            double dz = cur.zCoord - prev.zCoord;
+            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist > maxStep * 8.0) return null;
+            int steps = Math.max(1, (int) Math.ceil(dist / maxStep));
+            for (int s = 1; s <= steps; s++) {
+                double t = (double) s / (double) steps;
+                out.add(new Vec3(prev.xCoord + dx * t, prev.yCoord + dy * t, prev.zCoord + dz * t));
+            }
+            prev = cur;
+        }
+        return out;
+    }
+
+    /** 节流输出跳过原因，避免每次 UpdateEvent 刷屏。 */
+    private void reportFail(String reason) {
+        if (!debug.isEnabled()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastFailTime < 1500L && reason.equals(lastFailReason)) return;
+        lastFailTime = now;
+        lastFailReason = reason;
+        ChatUtil.info("TPAura: " + reason);
     }
 
     private void unblockVanilla() {
@@ -367,7 +471,8 @@ public class TPAura extends Module {
             }
 
             if (desyncFix.isEnabled()) {
-                double maxDeviation = 6.0;
+                // 预测最多偏 1 格：偏移太大会把落点推到服务端 6 格 C02 判定之外
+                double maxDeviation = 1.0;
                 double dx = targetX - baseTargetX;
                 double dy = targetY - baseTargetY;
                 double dz = targetZ - baseTargetZ;
@@ -381,12 +486,23 @@ public class TPAura extends Module {
             }
         }
 
-        // 落点往玩家方向偏 0.5 格（贴在目标侧面而不是站在目标身体里）
-        double distanceOffset = 0.5;
+        // FDP 的核心：落点停在目标 SAFE_DISTANCE 格外（3 格近战打不到你，6 格 C02 能打到它）
         double angle = Math.atan2(mc.thePlayer.posZ - targetZ, mc.thePlayer.posX - targetX);
-        double finalX = targetX + Math.cos(angle) * distanceOffset;
-        double finalY = targetY + (double) target.height / 2.0;
-        double finalZ = targetZ + Math.sin(angle) * distanceOffset;
+        double finalX = targetX + Math.cos(angle) * SAFE_DISTANCE;
+        double finalY = targetY;
+        double finalZ = targetZ + Math.sin(angle) * SAFE_DISTANCE;
+
+        // 相对目标真实位置兜底夹到 5 格内，防止预测偏差导致 C02 超出服务端 6 格判定被吞
+        double rdx = finalX - target.posX;
+        double rdy = finalY - target.posY;
+        double rdz = finalZ - target.posZ;
+        double realDist = Math.sqrt(rdx * rdx + rdy * rdy + rdz * rdz);
+        if (realDist > 5.0) {
+            double ratio = 5.0 / realDist;
+            finalX = target.posX + rdx * ratio;
+            finalY = target.posY + rdy * ratio;
+            finalZ = target.posZ + rdz * ratio;
+        }
         return new double[]{finalX, finalY, finalZ};
     }
 
@@ -417,8 +533,8 @@ public class TPAura extends Module {
         double targetH = (double) lastTarget.height;
         double minX = finalX - halfW - camX;
         double maxX = finalX + halfW - camX;
-        double minY = finalY - targetH / 2.0 - camY;
-        double maxY = finalY + targetH / 2.0 - camY;
+        double minY = finalY - camY;
+        double maxY = finalY + targetH - camY;
         double minZ = finalZ - halfW - camZ;
         double maxZ = finalZ + halfW - camZ;
 
@@ -471,7 +587,7 @@ public class TPAura extends Module {
             GlStateManager.depthMask(false);
             float ghostYaw = (float) (Math.toDegrees(Math.atan2(lastTarget.posZ - finalZ, lastTarget.posX - finalX)) - 90.0);
             mc.getRenderManager().renderEntityWithPosYaw(mc.thePlayer,
-                    finalX - camX, finalY - targetH / 2.0 - camY, finalZ - camZ, ghostYaw, partial);
+                    finalX - camX, finalY - camY, finalZ - camZ, ghostYaw, partial);
             GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
             GlStateManager.depthMask(true);
             RenderHelper.disableStandardItemLighting();

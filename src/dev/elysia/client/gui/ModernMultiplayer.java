@@ -3,7 +3,7 @@ package dev.elysia.client.gui;
 import com.google.common.base.Charsets;
 import dev.elysia.client.ElysiaClient;
 import dev.elysia.client.nvg.NanoVGQueue;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.nvg.render.BlurRenderer;
 import dev.elysia.client.nvg.render.RenderUtil;
 import io.netty.buffer.ByteBuf;
@@ -86,14 +86,16 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
     private static final float ICON_SIZE = 32f;
     private static final float ICON_PAD = 8f;
 
-    private static final int COL_BG = 0x66141414;
-    private static final int COL_ROW = 0x33141414;
-    private static final int COL_ROW_HOVER = 0x44FFFFFF;
-    private static final int COL_ROW_SELECTED = 0x804A90D9;
+    // 与 CustomMainMenu 一致的黑白灰体系：#202020 底板 + 白色悬停雾感，无描边
+    private static final int COL_BG = 0x7A202020;
+    private static final int COL_ROW = 0x4D181818;        // 原 0x66
+    private static final int COL_ROW_HOVER = 0x1AFFFFFF;  // 原 0x1F
+    private static final int COL_ROW_SELECTED = 0x2EFFFFFF; // 原 0x3D
     private static final int COL_TEXT = 0xFFFFFFFF;
-    private static final int COL_TEXT_DIM = 0xFF9AA3B2;
-    private static final int COL_TEXT_MOTD = 0xFFB0B8C8;
-    private static final int ACCENT = 0xFF4A90D9;
+    private static final int COL_TEXT_DIM = 0xFF9A9A9A;
+    private static final int COL_TEXT_MOTD = 0xFFB4B4B4;
+    private static final int ACCENT = 0xFFE0E0E0;
+    private static final int SHADOW = 0x6E000000;
 
     // hover 动画（索引：0 Select 1 Direct 2 Add 3 Edit 4 Delete 5 Refresh 6 Cancel）
     private final float[] buttonHover = new float[7];
@@ -428,32 +430,28 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         hoveringText = null;
 
-        // 背景模糊 + 暗遮罩
+        // 壁纸 + 全屏柔化（与 CustomMainMenu 一致：GL 任务在 NanoVG 帧前执行）
+        ElysiaClient.INSTANCE.wallpaperEngine.render(this.width, this.height);
         if (BlurRenderer.isAvailable()) {
             final float w = width, h = height;
-            NanoVGQueue.gl(() -> BlurRenderer.render(0, 0, w, h, 0f));
+            NanoVGQueue.gl(() -> BlurRenderer.render(0f, 0f, w, h, 0f));
         }
 
-//        renderSkybox(mouseX, mouseY, partialTicks);
-        ElysiaClient.INSTANCE.wallpaperEngine.render(this.width, this.height);
-
-        RenderUtil.drawRect(0, 0, width, height, 0x80000000);
-
-        // 面板：阴影 + 毛玻璃 + 细描边，层次更干净
-        RenderUtil.drawDropShadow(panelX, panelY, panelW, panelH, 12f, 2f, 16f, 0x8A000000);
-        RenderUtil.drawRoundedRectWithBlur(panelX, panelY, panelW, panelH, 16f, COL_BG);
-        RenderUtil.drawRoundedOutline(panelX, panelY, panelW, panelH, 16f, 1f, 0, 0x33FFFFFF);
+        // 不做全屏压暗，与 CustomMainMenu 一致，直接透出壁纸
+        // 面板：柔和投影 + 半透明 #202020 底板，无描边
+        RenderUtil.drawDropShadow(panelX, panelY, panelW, panelH, 14f, 2f, 6f, SHADOW);
+        RenderUtil.drawRoundedRectWithBlur(panelX, panelY, panelW, panelH, 6f, COL_BG);
 
         // 标题：左侧强调竖条 + 服务器数量角标
         String title = I18n.format("multiplayer.title");
         RenderUtil.drawRoundedRect(panelX + 18f, panelY + 12f, 3f, 16f, 1.5f, ACCENT);
         RenderUtil.drawString(title, panelX + 28f, panelY + 10f,
-                0xFFFFFFFF, 16f, RenderUtil.FONT_REGULAR, false);
+                0xFFFFFFFF, 16f, RenderUtil.FONT_SEMIBOLD, false);
         String count = rows.size() + (rows.size() == 1 ? " server" : " servers");
         float countW = RenderUtil.getStringWidth(count, 10f, RenderUtil.FONT_REGULAR);
         RenderUtil.drawString(count, panelX + panelW - 18f - countW, panelY + 14f,
-                0xFF9AA3B2, 10f, RenderUtil.FONT_REGULAR, false);
-        RenderUtil.drawRect(panelX + 12f, panelY + HEADER_H - 1f, panelW - 24f, 1f, 0x1FFFFFFF);
+                COL_TEXT_DIM, 10f, RenderUtil.FONT_REGULAR, false);
+        RenderUtil.drawRect(panelX + 12f, panelY + HEADER_H - 1f, panelW - 24f, 1f, 0x14FFFFFF);
 
         // 列表
         drawList(mouseX, mouseY);
@@ -469,7 +467,7 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
 
         if (hoveringText != null) {
             float tw = RenderUtil.getStringWidth(hoveringText, 10f, RenderUtil.FONT_REGULAR);
-            RenderUtil.drawRoundedRect(mouseX + 6f, mouseY + 6f, tw + 12f, 20f, 4f, 0xCC000000);
+            RenderUtil.drawRoundedRect(mouseX + 6f, mouseY + 6f, tw + 12f, 20f, 4f, 0x88000000);
             RenderUtil.drawString(hoveringText, mouseX + 12f, mouseY + 10f, 0xFFFFFFFF, 10f, RenderUtil.FONT_REGULAR, false);
         }
     }
@@ -501,7 +499,10 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
             int bg = i == selected ? COL_ROW_SELECTED
                     : RenderUtil.interpolateColor(COL_ROW, COL_ROW_HOVER, ht * 0.55f);
 
-            RenderUtil.drawRoundedRect(listX, y, listW, ROW_H, 10f, bg);
+            if (i == selected) {
+                RenderUtil.drawDropShadow(listX, y, listW, ROW_H, 7f, 1f, 8f, 0x44000000);
+            }
+            RenderUtil.drawRoundedRect(listX, y, listW, ROW_H, 8f, bg);
             if (i == selected) {
                 RenderUtil.drawRoundedRect(listX, y + 6f, 3f, ROW_H - 12f, 1.5f, ACCENT);
             }
@@ -527,7 +528,7 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
         if (totalH > listH) {
             float barH = Math.max(24f, listH * listH / totalH);
             float barY = listY + (scrollOffset / Math.max(1f, totalH - listH)) * (listH - barH);
-            RenderUtil.drawRoundedRect(listX + listW - 6f, barY, 4f, barH, 2f, 0x66FFFFFF);
+            RenderUtil.drawRoundedRect(listX + listW - 6f, barY, 4f, barH, 2f, 0x4DFFFFFF);
         }
     }
 
@@ -606,11 +607,14 @@ public class ModernMultiplayer extends GuiScreen implements GuiYesNoCallback {
         buttonHover[index] += ((hover ? 1f : 0f) - buttonHover[index]) * 0.25f;
         float t = buttonHover[index];
 
-        int base = !enabled ? 0x33141414 : RenderUtil.interpolateColor(0x994A90D9, ACCENT, t);
-        RenderUtil.drawRoundedRect(r[0], r[1], r[2], r[3], 8f, base);
+        // 投影 + #202020 底板 + 悬停白雾（对齐 MenuButton），不画 outline
+        RenderUtil.drawDropShadow(r[0], r[1], r[2], r[3], 8f, 1f, 6f,
+                enabled ? RenderUtil.withAlpha(0xFF000000, 0.22f + 0.25f * t) : 0x1A000000);
+        RenderUtil.drawRoundedRect(r[0], r[1], r[2], r[3], 6f,
+                enabled ? RenderUtil.interpolateColor(0x55202020, 0x7A2A2A2A, t) : 0x3D181818);
         if (enabled && t > 0.01f) {
-            RenderUtil.drawRoundedOutline(r[0], r[1], r[2], r[3], 8f, 1f, 0,
-                    RenderUtil.withAlpha(0xFFFFFFFF, 0.18f * t));
+            RenderUtil.drawRoundedRect(r[0], r[1], r[2], r[3], 6f,
+                    RenderUtil.withAlpha(0xFFFFFF, 0.16f * t));
         }
         float tw = RenderUtil.getStringWidth(text, 10f, RenderUtil.FONT_REGULAR);
         RenderUtil.drawString(text, r[0] + (r[2] - tw) / 2f,

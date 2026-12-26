@@ -9,7 +9,7 @@ import dev.elysia.client.module.Module;
 import dev.elysia.client.module.impl.movement.Scaffold;
 import dev.elysia.client.module.setting.Slider;
 import dev.elysia.client.module.setting.Switch;
-import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
+import dev.elysia.client.nvg.NanoVGHelper;
 import dev.elysia.client.util.client.TimerUtil;
 import dev.elysia.client.util.player.FallingPlayer;
 import dev.elysia.client.event.events.Render2DEvent;

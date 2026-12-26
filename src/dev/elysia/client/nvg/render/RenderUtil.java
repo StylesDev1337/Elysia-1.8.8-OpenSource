@@ -1,9 +1,9 @@
 package dev.elysia.client.nvg.render;
 
-import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
+import dev.elysia.client.nvg.NanoVGHelper;
 import dev.elysia.client.nvg.NanoVGQueue;
-import cc.polyfrost.oneconfig.renderer.font.Font;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.font.Font;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.nvg.render.shader.ShaderUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -618,6 +618,7 @@ public final class RenderUtil {
     /** 绘制图片（拉伸到 x,y,w,h） */
     public static void drawImage(ResourceLocation res, float x, float y, float w, float h) {
         NanoVGQueue.gl(() -> {
+            BlurRenderer.invalidateFrame();
             GlStateManager.color(1f, 1f, 1f, 1f);
             mc.getTextureManager().bindTexture(res);
             Gui.drawModalRectWithCustomSizedTexture((int) x, (int) y, 0, 0,
@@ -628,6 +629,7 @@ public final class RenderUtil {
     /** 绘制图片带颜色 */
     public static void drawImage(ResourceLocation res, float x, float y, float w, float h, int color) {
         NanoVGQueue.gl(() -> {
+            BlurRenderer.invalidateFrame();
             GlStateManager.color((color >> 16 & 0xFF) / 255f,
                     (color >> 8 & 0xFF) / 255f,
                     (color & 0xFF) / 255f,
@@ -648,6 +650,7 @@ public final class RenderUtil {
                                         int textureId) {
         if (w <= 0 || h <= 0) return;
         NanoVGQueue.gl(() -> {
+            BlurRenderer.invalidateFrame();
             GlStateManager.enableBlend();
             GlStateManager.enableTexture2D();
             GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
@@ -1086,53 +1089,45 @@ public final class RenderUtil {
                 NanoVGQueue.vg(), text, width, size, lineHeight, font);
     }
 
-    // ---------- URL ----------
-    /** 可点击的蓝色下划线链接。inputHandler 由调用方持有。 */
-    public static void drawURL(String url, float x, float y, float size, Font font,
-                               cc.polyfrost.oneconfig.utils.InputHandler inputHandler) {
-        NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawURL(
-                NanoVGQueue.vg(), url, x, y, size, font, inputHandler));
-    }
-
     // ---------- Image / SVG 对象版 ----------
-    public static void drawImage(cc.polyfrost.oneconfig.renderer.asset.Image image,
+    public static void drawImage(dev.elysia.client.nvg.asset.Image image,
                                  float x, float y, float w, float h) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawImage(
                 NanoVGQueue.vg(), image, x, y, w, h));
     }
 
-    public static void drawImage(cc.polyfrost.oneconfig.renderer.asset.Image image,
+    public static void drawImage(dev.elysia.client.nvg.asset.Image image,
                                  float x, float y, float w, float h, int color) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawImage(
                 NanoVGQueue.vg(), image, x, y, w, h, color));
     }
 
-    public static void drawRoundImage(cc.polyfrost.oneconfig.renderer.asset.Image image,
+    public static void drawRoundImage(dev.elysia.client.nvg.asset.Image image,
                                       float x, float y, float w, float h, float radius) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawRoundImage(
                 NanoVGQueue.vg(), image, x, y, w, h, radius));
     }
 
-    public static void drawSvg(cc.polyfrost.oneconfig.renderer.asset.SVG svg,
+    public static void drawSvg(dev.elysia.client.nvg.asset.SVG svg,
                                float x, float y, float w, float h) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawSvg(
                 NanoVGQueue.vg(), svg, x, y, w, h, Math.max(1f, getGuiScale())));
     }
 
-    public static void drawSvg(cc.polyfrost.oneconfig.renderer.asset.SVG svg,
+    public static void drawSvg(dev.elysia.client.nvg.asset.SVG svg,
                                float x, float y, float w, float h, int color) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawSvg(
                 NanoVGQueue.vg(), svg, x, y, w, h, color, Math.max(1f, getGuiScale())));
     }
 
-    public static void drawSvg(cc.polyfrost.oneconfig.renderer.asset.SVG svg,
+    public static void drawSvg(dev.elysia.client.nvg.asset.SVG svg,
                                float x, float y, float w, float h, int color, float scale) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawSvg(
                 NanoVGQueue.vg(), svg, x, y, w, h, color, scale));
     }
 
     // ---------- Info 圆形图标 ----------
-    public static void drawInfo(cc.polyfrost.oneconfig.config.data.InfoType type,
+    public static void drawInfo(dev.elysia.client.nvg.config.InfoType type,
                                 float x, float y, float size) {
         NanoVGQueue.nvg(() -> NanoVGHelper.INSTANCE.drawInfo(
                 NanoVGQueue.vg(), type, x, y, size));
@@ -1461,5 +1456,17 @@ public final class RenderUtil {
 
     private static void glColor(final int hex) {
         glColor(hex >> 16 & 0xFF, hex >> 8 & 0xFF, hex & 0xFF, hex >> 24 & 0xFF);
+    }
+
+    /** 当前逻辑屏幕宽（ScaledResolution.getScaledWidth）。 */
+    public static float getScaledWidth() {
+        if (mc == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) return 1920f;
+        return sr().getScaledWidth();
+    }
+
+    /** 当前逻辑屏幕高（ScaledResolution.getScaledHeight）。 */
+    public static float getScaledHeight() {
+        if (mc == null || mc.displayWidth <= 0 || mc.displayHeight <= 0) return 1080f;
+        return sr().getScaledHeight();
     }
 }

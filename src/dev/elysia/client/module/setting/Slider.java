@@ -1,16 +1,19 @@
 package dev.elysia.client.module.setting;
 
+import dev.elysia.client.config.option.Option;
+
 import java.util.function.Consumer;
 
 /**
- * 数值滑块 —— 继承 OneConfig 的 Slider 以获得 GUI 渲染，保留 Elysia 的构造器风格、
- * clamp 与 onChange API。getValue() 返回 Number（业务代码一律 .floatValue()/.intValue()）。
+ * 数值滑块 —— 自研实现，保留 Index 的构造器风格、clamp 与 onChange API。
+ * getValue() 协变返回 Float（业务代码直接当 float 用）。
  */
-public final class Slider extends cc.polyfrost.oneconfig.config.options.impl.Slider implements Setting<Number> {
+public final class Slider extends Option<Number> implements Setting<Number> {
 
     public final float min;
     public final float max;
     public final float increment;
+    private final String description;
 
     private Consumer<Number> onChange;
 
@@ -19,10 +22,11 @@ public final class Slider extends cc.polyfrost.oneconfig.config.options.impl.Sli
     }
 
     public Slider(String label, float min, float max, float increment, String description, float defaultValue) {
-        super(label, min, max, 0, description, false, increment, clamp(defaultValue, min, max));
+        super(label, clamp(defaultValue, min, max));
         this.min = min;
         this.max = max;
         this.increment = increment;
+        this.description = description == null ? "" : description;
     }
 
     public Slider(String label, float defaultValue, float min, float max, float increment, String description) {
@@ -37,18 +41,27 @@ public final class Slider extends cc.polyfrost.oneconfig.config.options.impl.Sli
         this(label, min, max, increment, "", defaultValue);
     }
 
+    public float getMin() {
+        return min;
+    }
+
+    public float getMax() {
+        return max;
+    }
+
+    public float getIncrement() {
+        return increment;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
     public Slider onChange(Consumer<Number> consumer) {
         this.onChange = consumer;
         return this;
     }
 
-    /** 避免 OneConfig reset() 在构造期触发 Config 序列化把默认值重置掉。 */
-    @Override
-    public void reset() {
-        this.value = getDefaultValue();
-    }
-
-    /** 协变返回 Float：Elysia 业务代码直接把 getValue() 当 float 用，保持源码零改动。 */
     @Override
     public Float getValue() {
         Number v = super.getValue();

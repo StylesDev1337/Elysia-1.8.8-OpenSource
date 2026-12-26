@@ -1,5 +1,6 @@
 package dev.elysia.client.module.impl.render.targethud;
 
+import dev.elysia.client.module.impl.render.HUD;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.SmoothFloat;
 
@@ -25,9 +26,9 @@ public final class TargetHudSouthside extends TargetHudStyle {
 
         TargetHudUtil.drawFace(player, x + 5f, cy + 2f, 24f);
 
-        blurBackground(x, cy, W, H, 3f, 0x80000000);
+        blurBackground(x, cy, W, H, 3f, HUD.panelBg());   // 主题底色：Dark 10% 黑 / Light 10% 白 + blur
         float infoY = cy + H + 2f;
-        blurBackground(x, infoY, W, INFO_H, 3f, 0x80000000);
+        blurBackground(x, infoY, W, INFO_H, 3f, HUD.panelBg());
 
         float pad = 6f;
         float fsName = 9f;

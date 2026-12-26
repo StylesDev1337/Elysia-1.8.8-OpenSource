@@ -1,7 +1,8 @@
 package dev.elysia.client.module.impl.movement;
 
-import cc.polyfrost.oneconfig.renderer.font.Font;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.NanoVGQueue;
+import dev.elysia.client.nvg.font.Font;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.EventState;
 import dev.elysia.client.event.Priority;
@@ -13,6 +14,7 @@ import dev.elysia.client.module.Category;
 import dev.elysia.client.module.Module;
 import dev.elysia.client.module.impl.render.DynamicIsland;
 import dev.elysia.client.module.setting.Switch;
+import dev.elysia.client.nvg.render.BlurRenderer;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.MathUtil;
 import dev.elysia.client.util.client.SmoothFloat;
@@ -188,7 +190,16 @@ public class TellyBridge extends Module {
 
         RenderUtil.drawDropShadow(x, y, curW, PANEL_H, 2f, 1.5f, RADIUS,
                 RenderUtil.withAlpha(0x40000000, appear));
-        RenderUtil.drawRoundedRect(x, y, curW, PANEL_H, RADIUS, bg);
+        if (BlurRenderer.isAvailable()) {
+            final float bx = x, by = y, bw = curW, bh = PANEL_H, br = RADIUS;
+            NanoVGQueue.gl(() -> BlurRenderer.render(bx, by, bw, bh, br));
+        }
+
+// 10% alpha 白底 + 细描边（保持和通知一致）
+        RenderUtil.drawRoundedRect(x, y, curW, PANEL_H, RADIUS,
+                RenderUtil.withAlpha(0x1AFFFFFF, appear));
+        RenderUtil.drawRoundedOutline(x, y, curW, PANEL_H, RADIUS, 1f, 0,
+                RenderUtil.withAlpha(0x26FFFFFF, appear));
 
         if (appear > 0.5f) {
             float textAlpha = Math.min(1f, (appear - 0.5f) * 2f);

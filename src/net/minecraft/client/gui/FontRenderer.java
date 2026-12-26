@@ -616,7 +616,11 @@ public class FontRenderer implements IResourceManagerReloadListener
      */
     private int renderString(String text, float x, float y, int color, boolean dropShadow)
     {
-        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.TextEvent(text));
+        // 热路径：每帧几百次文字绘制，无监听者时不分配事件对象
+        if (dev.elysia.client.event.EventManager.INSTANCE.hasListeners(dev.elysia.client.event.events.TextEvent.class))
+        {
+            dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.TextEvent(text));
+        }
         if (text == null)
         {
             return 0;

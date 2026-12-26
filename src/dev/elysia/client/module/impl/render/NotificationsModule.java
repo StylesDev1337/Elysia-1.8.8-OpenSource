@@ -1,7 +1,8 @@
 package dev.elysia.client.module.impl.render;
 
-import cc.polyfrost.oneconfig.config.core.OneColor;
-import cc.polyfrost.oneconfig.config.options.impl.Color;
+import dev.elysia.client.config.OneColor;
+import dev.elysia.client.config.option.ColorOption;
+
 import dev.elysia.client.util.notification.NotificationManager;
 import dev.elysia.client.module.Category;
 import dev.elysia.client.module.DefaultOpen;
@@ -20,11 +21,7 @@ import lombok.Getter;
 public class NotificationsModule extends Module {
     public static final NotificationsModule INSTANCE = new NotificationsModule();
 
-    private final Switch toggleSound = new Switch("PlaySound", false);
     private final Slider ms = new Slider("Stay Time", 0.1f, 10f, 2f);
-    private final Switch rainbowProgress = new Switch("Rainbow Progress", false);
-    private final Color progressFillColor = new Color("Progress Filled Color", new OneColor(255, 255, 255));
-    private final Color progressBGColor = new Color("Progress Background Color", new OneColor(java.awt.Color.GRAY));
 
     protected NotificationsModule() {
         super("Notifications", Category.RENDER);

@@ -59,12 +59,37 @@ public class ShaderUtils {
 
     private int previousProgram;
 
+    /** uniform 名 → location 缓存；避免每次设值都拿字符串去驱动里查一遍。 */
+    private final java.util.Map<String, Integer> uniformLocations = new java.util.HashMap<String, Integer>();
+
     public int getUniform(String name) {
-        return glGetUniformLocation(programID, name);
+        Integer cached = uniformLocations.get(name);
+        if (cached != null) return cached;
+        int loc = glGetUniformLocation(programID, name);
+        uniformLocations.put(name, loc);
+        return loc;
+    }
+
+    // 固定参数重载：优先于 varargs 绑定，省掉每次调用分配的 float[] 数组
+
+    public void setUniformf(String name, float a) {
+        glUniform1f(getUniform(name), a);
+    }
+
+    public void setUniformf(String name, float a, float b) {
+        glUniform2f(getUniform(name), a, b);
+    }
+
+    public void setUniformf(String name, float a, float b, float c) {
+        glUniform3f(getUniform(name), a, b, c);
+    }
+
+    public void setUniformf(String name, float a, float b, float c, float d) {
+        glUniform4f(getUniform(name), a, b, c, d);
     }
 
     public void setUniformf(String name, float... args) {
-        int loc = glGetUniformLocation(programID, name);
+        int loc = getUniform(name);
         switch (args.length) {
             case 1: glUniform1f(loc, args[0]); break;
             case 2: glUniform2f(loc, args[0], args[1]); break;
@@ -73,8 +98,16 @@ public class ShaderUtils {
         }
     }
 
+    public void setUniformi(String name, int a) {
+        glUniform1i(getUniform(name), a);
+    }
+
+    public void setUniformi(String name, int a, int b) {
+        glUniform2i(getUniform(name), a, b);
+    }
+
     public void setUniformi(String name, int... args) {
-        int loc = glGetUniformLocation(programID, name);
+        int loc = getUniform(name);
         if (args.length > 1) glUniform2i(loc, args[0], args[1]);
         else glUniform1i(loc, args[0]);
     }

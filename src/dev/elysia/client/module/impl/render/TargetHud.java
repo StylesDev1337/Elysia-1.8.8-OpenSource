@@ -1,7 +1,7 @@
 package dev.elysia.client.module.impl.render;
 
-import cc.polyfrost.oneconfig.config.options.impl.HUD;
-import dev.elysia.client.hud.impl.TargetHudElement;
+import dev.elysia.client.config.option.HudOption;
+import dev.elysia.client.gui.hud.impl.TargetHudElement;
 import dev.elysia.client.module.Category;
 import dev.elysia.client.module.Module;
 import dev.elysia.client.module.setting.Dropdown;
@@ -30,7 +30,7 @@ public final class TargetHud extends Module {
      * HUD 对象（继承 OneConfig 的 Hud）。必须声明在 initialize() 之前，
      * 这样 OneConfig 才能扫描到它并注册进 HudCore。
      */
-    public final HUD hud = new HUD("Target HUD", new TargetHudElement(this));
+    public final HudOption hud = new HudOption("Target HUD", new TargetHudElement(this));
 
     private TargetHud() {
         super("TargetHUD", Category.RENDER);

@@ -1,5 +1,6 @@
 package dev.elysia.client.module.impl.render.targethud;
 
+import dev.elysia.client.module.impl.render.HUD;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.SmoothFloat;
 
@@ -28,7 +29,7 @@ public final class TargetHudVanilla extends TargetHudStyle {
         if (!main) highlightAnim.update(0f);
         int hlColor = new Color(255, 255, 255, highlight).getRGB();
 
-        blurBackground(x, cy, W, H, radius, 0x99181818);
+        blurBackground(x, cy, W, H, radius, HUD.panelBg());   // 主题底色：Dark 10% 黑 / Light 10% 白 + blur
 
         // 高亮：裁剪到左侧 4px 竖条区域内画整卡白色叠加
         RenderUtil.enableScissor(x, cy, 4f, H);

@@ -1,6 +1,6 @@
 package dev.elysia.client.gui.island;
 
-import cc.polyfrost.oneconfig.renderer.font.Font;
+import dev.elysia.client.nvg.font.Font;
 import dev.elysia.client.module.impl.render.HUD;
 
 import static dev.elysia.client.gui.island.DynamicIslandState.*;
@@ -34,12 +34,12 @@ public final class DynamicIslandPainter {
 
     static {
         applyTheme();
-        cc.polyfrost.oneconfig.internal.assets.Theme.addListener(DynamicIslandPainter::applyTheme);
+        dev.elysia.client.nvg.assets.Theme.addListener(DynamicIslandPainter::applyTheme);
     }
 
     /** Rebuilds island shell colors for the global OneConfig theme. */
     public static void applyTheme() {
-        if (cc.polyfrost.oneconfig.internal.assets.Theme.isBright()) {
+        if (dev.elysia.client.nvg.assets.Theme.isBright()) {
             BACKGROUND = 0xF0F7F8FA;
             GLASS_BACKGROUND = 0x10F7F8FA;
             TEXT = 0xFF141618;

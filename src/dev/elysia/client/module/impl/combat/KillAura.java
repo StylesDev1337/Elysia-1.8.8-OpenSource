@@ -286,13 +286,11 @@ public class KillAura extends Module {
 
         long now = System.currentTimeMillis();
 
-        // 目标切换 → 重新触发入场动画
         if (espAnimTarget == null || !espAnimTarget.equals(t.getUniqueID())) {
             espAnimTarget = t.getUniqueID();
             espAnimStart = now;
         }
 
-        // 逻辑屏幕宽高
         net.minecraft.client.gui.ScaledResolution sr =
                 new net.minecraft.client.gui.ScaledResolution(mc);
         float screenW = sr.getScaledWidth();
@@ -302,33 +300,28 @@ public class KillAura extends Module {
             return;
         }
 
-        // ---- 入场动画（0→1，easeOutBack 轻微回弹）----
         float inT = Math.min(1f, (now - espAnimStart) / (float) ESP_IN_MS);
         float inEase = easeOutBack(inT);
         float inScale = ESP_IN_SCALE + (1f - ESP_IN_SCALE) * inEase;
-        float inAlpha = Math.min(1f, inT * 2f);   // 前一半淡入
+        float inAlpha = Math.min(1f, inT * 2f);
 
-        // ---- 呼吸脉冲（±4%）----
         float pulse = 1f + ESP_PULSE_AMP
                 * (float) Math.sin((now % ESP_PULSE_PERIOD) / (double) ESP_PULSE_PERIOD * Math.PI * 2.0);
 
-        // ---- 尺寸：按真实图片比例 + 距离缩放 ----
         double dist = mc.thePlayer.getDistanceToEntity(t);
-        float distScale = Math.max(0.25f, Math.min(1.5f, 1f / (float) Math.max(1.0, dist * 0.35)));
+        // ★ 距离缩放：放大区间，让远处也足够大
+        float distScale = Math.max(0.45f, Math.min(2.0f, 1.4f / (float) Math.max(1.0, dist * 0.35)));
 
-        // 以「图片宽度」为基准，高度按真实宽高比
-        float baseW = 48f;
+        // ★ 放大基准宽度（48 → 72）
+        float baseW = 72f;
         float aspect = (float) rectTexH / (float) rectTexW;
         float w = baseW * distScale * inScale * pulse;
         float h = w * aspect;
 
-        // 贴胸口：pos 是包围盒中心，往下挪一点到胸口
-        // 偏移按实体高度比例（越小越往上，越大越往下）
         float chestOffset = (float) (t.height * 0.15f * 10f * distScale);
         float x = pos.x - w / 2f;
         float y = pos.y - h / 2f + chestOffset;
 
-        // ---- 淡入 + 呼吸透明度 ----
         float pulseAlpha = 0.85f + 0.15f
                 * (float) Math.sin((now % ESP_PULSE_PERIOD) / (double) ESP_PULSE_PERIOD * Math.PI * 2.0);
         int alpha = (int) (255 * inAlpha * pulseAlpha);

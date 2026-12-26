@@ -25,7 +25,7 @@ public final class DynamicIslandStatus {
 
    /** Rebuilds idle-bar text color for the global theme. */
    static void applyTheme() {
-      FOREGROUND = cc.polyfrost.oneconfig.internal.assets.Theme.isBright()
+      FOREGROUND = dev.elysia.client.nvg.assets.Theme.isBright()
             ? 0xFF1A1C1E
             : 0xFFE4E1E6;
    }

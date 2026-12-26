@@ -1,5 +1,6 @@
 package dev.elysia.client.module.impl.render.targethud;
 
+import dev.elysia.client.module.impl.render.HUD;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.SmoothFloat;
 import net.minecraft.client.entity.AbstractClientPlayer;
@@ -106,7 +107,7 @@ public final class TargetHudMyau extends TargetHudStyle {
 
         // 背景：先阴影，再 blur + 25% 透明黑（GL 队列先于 NVG 帧执行，阴影不会盖住卡片）
         RenderUtil.drawDropShadow(x, cy, cardW, cardH, 3f, 1.5f, RADIUS, 0x40000000);
-        blurBackground(x, cy, cardW, cardH, RADIUS, 0x40000000);
+        blurBackground(x, cy, cardW, cardH, RADIUS, HUD.panelBg());   // 主题底色：Dark 10% 黑 / Light 10% 白 + blur
 
         // 头像
         if (player instanceof AbstractClientPlayer) {
@@ -139,12 +140,15 @@ public final class TargetHudMyau extends TargetHudStyle {
         float barX = x + headOffset + TEXT_PAD;
         float barY = cy + cardH - BAR_H - 1f;
         float barW = cardW - headOffset - TEXT_PAD * 2f;
+
+        int accent = HUD.accentColor();
+
         RenderUtil.drawRoundedRect(barX, barY, barW, BAR_H, BAR_H / 2f,
-                RenderUtil.withAlpha(RenderUtil.darker(barColor, 0.2f), 1f));
+                RenderUtil.withAlpha(RenderUtil.darker(accent, 0.35f), 1f));
         if (healthRatio > 0f) {
             float fillW = barW * healthRatio;
             RenderUtil.drawRoundedRect(barX, barY, fillW, BAR_H,
-                    Math.min(BAR_H / 2f, fillW / 2f), barColor);
+                    Math.min(BAR_H / 2f, fillW / 2f), accent);
         }
     }
 
@@ -192,7 +196,7 @@ public final class TargetHudMyau extends TargetHudStyle {
 
     /**
      * 卡片实际宽度：随名字 / 血量 / 指示器文本自适应，不小于 CARD_W。
-     * 供 {@link dev.elysia.client.hud.impl.TargetHudElement#measure()} 使用。
+     * 供 {@link dev.elysia.client.gui.hud.impl.TargetHudElement#measure()} 使用。
      */
     public float cardWidth() {
         if (player == null) return CARD_W;

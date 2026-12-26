@@ -1,7 +1,8 @@
 package dev.elysia.client.module.impl.movement;
 
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
-import cc.polyfrost.oneconfig.renderer.font.Font;
+import dev.elysia.client.nvg.NanoVGQueue;
+import dev.elysia.client.nvg.font.Fonts;
+import dev.elysia.client.nvg.font.Font;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.EventState;
 import dev.elysia.client.event.PacketType;
@@ -749,19 +750,25 @@ public class Scaffold extends Module {
         float y = Math.min(srH / 2f + GAP_BELOW_CROSSHAIR, srH - PANEL_H - 4f);
         y += (1f - appear) * 3f;   // 出现时轻微上浮
 
-        int bg = RenderUtil.withAlpha(0x1A000000, appear);
         int ink = RenderUtil.withAlpha(DynamicIslandPainter.TEXT, appear);
         int muted = RenderUtil.withAlpha(DynamicIslandPainter.MUTED_TEXT, appear);
         int track = RenderUtil.withAlpha(DynamicIslandPainter.DIM_LINE, appear);
 
-        // 10% 黑 + blur（与通知 / 背包背景统一）；同步执行，避免帧末糊掉自身文字与波浪
+        // 1) 同步模糊（GL 队列在 NVG 帧前；curW 随展开动画变，模糊区域也跟着变）
         if (BlurRenderer.isAvailable() && curW > 4f) {
-            BlurRenderer.render(x, y, curW, PANEL_H, RADIUS);
+            final float bx = x, by = y, bw = curW, bh = PANEL_H, br = RADIUS;
+            NanoVGQueue.gl(() -> BlurRenderer.render(bx, by, bw, bh, br));
         }
-        // 阴影 + 面板底（用 curW）
+
+        // 2) 阴影
         RenderUtil.drawDropShadow(x, y, curW, PANEL_H, 2f, 1.5f, RADIUS,
                 RenderUtil.withAlpha(0x40000000, appear));
-        RenderUtil.drawRoundedRect(x, y, curW, PANEL_H, RADIUS, bg);
+
+        // 3) 10% 白底 + 细描边
+        RenderUtil.drawRoundedRect(x, y, curW, PANEL_H, RADIUS,
+                RenderUtil.withAlpha(0x1AFFFFFF, appear));
+        RenderUtil.drawRoundedOutline(x, y, curW, PANEL_H, RADIUS, 1f, 0,
+                RenderUtil.withAlpha(0x26FFFFFF, appear));
 
         // ★ 文字在 appear > 0.5 后才画（淡入 + 防「展开中文字挤成一团」）
         if (appear > 0.5f) {

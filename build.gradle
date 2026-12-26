@@ -4,7 +4,7 @@ plugins {
 
 group = 'dev.elysia'
 // 与 ElysiaClient.VERSION 保持一致；jar 产物命名见 archiveFileName
-version = 'b1.2'
+version = 'b1.4.1'
 
 // 与 IntelliJ (misc.xml languageLevel=JDK_1_8) 一致：产物必须是 Java 8 字节码
 java {

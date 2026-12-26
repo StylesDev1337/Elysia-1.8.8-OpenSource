@@ -45,7 +45,7 @@ public final class ElysiaClient {
     public static final ElysiaClient INSTANCE = new ElysiaClient();
 
     public static final String NAME = "Elysia";
-    public static final String VERSION = "b1.4";
+    public static final String VERSION = "b1.4.1";
     public static final String BUILD_VERSION = "Release";
 
     /**
@@ -83,9 +83,8 @@ public final class ElysiaClient {
         // 2) 指令管理器本身作为事件监听器（监听 SendMessageEvent，拦截 .xxx 指令）
         eventManager.register(commandManager);
 
-        // 2.5) 全局按键已交给 OneConfig：右 Shift 打开菜单、模块绑定键切换，
-        //      均由 OneConfig 的 Preferences / registerKeyBind + 已注入的 RawKeyEvent 处理。
-        //      (原 Elysia KeyInputHandler 不再注册，避免与 OneConfig 双触发)
+        // 2.5) 全局按键：右 Shift 打开自研 ClickGui、模块绑定键切换、音乐快捷键
+        eventManager.register(dev.elysia.client.input.KeyInputHandler.INSTANCE);
 
         // 2.6) 旋转工具：维护 serverRotation / targetRotation。
         //      未注册时 serverRotation 恒为 (0,0)，KillAura 射线检测永远打偏，
@@ -112,6 +111,9 @@ public final class ElysiaClient {
         //    这里调用 register 只是显式登记；以后新增模块往这里加一行）
         registerModules();
 
+        // 自研 HUD 渲染管理器：替代 OneConfig HudCore，驱动 Arraylist / Watermark / TargetHud 等
+        dev.elysia.client.gui.hud.HudManager.register();
+
         String gameDirPath = Minecraft.getMinecraft().mcDataDir.getAbsolutePath();
         String videoFilePath = gameDirPath + File.separator + "bg.mp4";
         try {
@@ -127,10 +129,6 @@ public final class ElysiaClient {
         this.wallpaperEngine.shuffle();
 
         DynamicIslandManager.loadSettings();
-
-        // 4.5) 音乐播放器（Aluminium MusicPlayer 移植）：初始化管理器 + 注册右 Ctrl 快捷键
-        dev.elysia.client.music.MusicManager.INSTANCE.init();
-        dev.elysia.client.music.MusicKeybind.INSTANCE.hashCode();
 
         MicrosoftLoginManager.restoreSession();
 
@@ -163,6 +161,7 @@ public final class ElysiaClient {
         moduleManager.register(TellyBridge.INSTANCE);
         moduleManager.register(KillAura.INSTANCE);
         moduleManager.register(TPAura.INSTANCE);
+        moduleManager.register(KillEffect.INSTANCE);
         moduleManager.register(ChestStealer.INSTANCE);
         moduleManager.register(KillResult.INSTANCE);
         moduleManager.register(InvCleaner.INSTANCE);
@@ -191,16 +190,16 @@ public final class ElysiaClient {
         moduleManager.register(ChestESP.INSTANCE);
         moduleManager.register(ESP.INSTANCE);
         moduleManager.register(AutoGapple.INSTANCE);
+        moduleManager.register(AutoPot.INSTANCE);
         moduleManager.register(Regen.INSTANCE);
         moduleManager.register(DynamicIsland.INSTANCE);
-        moduleManager.register(HealthBar.INSTANCE);
+//        moduleManager.register(HealthBar.INSTANCE);
         moduleManager.register(AntiVoid.INSTANCE);
     }
 
     /** 关闭时保存配置。 */
     public void shutdown() {
         if (!initialized) return;
-        dev.elysia.client.music.MusicManager.INSTANCE.shutdown();
         moduleManager.save();
         initialized = false;
     }

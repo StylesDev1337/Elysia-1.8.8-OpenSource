@@ -1,6 +1,7 @@
 package dev.elysia.client.module.impl.render;
 
-import cc.polyfrost.oneconfig.config.core.OneColor;
+import dev.elysia.client.config.OneColor;
+import dev.elysia.client.config.option.ColorOption;
 import dev.elysia.client.gui.island.DynamicIslandManager;
 import dev.elysia.client.gui.island.DynamicIslandStatus;
 import dev.elysia.client.gui.island.panels.ChestIslandPanel;
@@ -62,8 +63,8 @@ public class DynamicIsland extends Module {
 
     // ---- 强调色（灵动岛 + HUD 的 Exhibition 水印共用）----
 
-    public final cc.polyfrost.oneconfig.config.options.impl.Color islandColor =
-            new cc.polyfrost.oneconfig.config.options.impl.Color(
+    public final dev.elysia.client.config.option.ColorOption islandColor =
+            new dev.elysia.client.config.option.ColorOption(
                     "Accent Color", true, new OneColor(255, 255, 255, 255));
     public final Switch rainbow = new Switch("Accent Color Rainbow", false);
 

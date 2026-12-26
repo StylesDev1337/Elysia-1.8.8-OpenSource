@@ -1,6 +1,7 @@
 package dev.elysia.client.module.impl.render.targethud;
 
-import cc.polyfrost.oneconfig.renderer.NanoVGHelper;
+import dev.elysia.client.module.impl.render.HUD;
+import dev.elysia.client.nvg.NanoVGHelper;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.SmoothFloat;
 import net.minecraft.client.Minecraft;
@@ -32,14 +33,14 @@ public final class TargetHudGlass extends TargetHudStyle {
         int hColor = TargetHudUtil.healthColor(pct);
 
         // ---- 背景：毛玻璃 + 深色叠色 ----
-        blurBackground(x, cy, W, H, R, 0x59000000);
+        blurBackground(x, cy, W, H, R, HUD.panelBg());   // 主题底色：Dark 10% 黑 / Light 10% 白 + blur
 
         // 顶部微高光（玻璃反光）
         RenderUtil.drawGradientRoundedRect(x, cy, W, H * 0.45f,
                 0x0CFFFFFF, 0x00FFFFFF, R, NanoVGHelper.GradientDirection.DOWN);
 
         // 细描边（玻璃边缘）
-        RenderUtil.drawHollowRoundRect(x, cy, W, H, 0x1AFFFFFF, R, 1f);
+        RenderUtil.drawHollowRoundRect(x, cy, W, H, HUD.tint(0x1A), R, 1f);
 
 //        // ---- 左侧血量竖条 ----
 //        accentPulse.update(pct < 0.3f ? 1f : 0f);

@@ -487,7 +487,11 @@ public class Block
     public void addCollisionBoxesToList(World worldIn, BlockPos pos, IBlockState state, AxisAlignedBB mask, List<AxisAlignedBB> list, Entity collidingEntity)
     {
         AxisAlignedBB axisalignedbb = this.getCollisionBoundingBox(worldIn, pos, state);
-        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.BlockBBEvent(pos, mask));
+        // 热路径：碰撞检测每 tick 成千上万次，无监听者时不分配事件对象
+        if (dev.elysia.client.event.EventManager.INSTANCE.hasListeners(dev.elysia.client.event.events.BlockBBEvent.class))
+        {
+            dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.BlockBBEvent(pos, mask));
+        }
 
         if (axisalignedbb != null && mask.intersectsWith(axisalignedbb))
         {

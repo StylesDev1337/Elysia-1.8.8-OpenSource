@@ -2,8 +2,8 @@ package dev.elysia.client.gui.island;
 
 import static dev.elysia.client.gui.island.DynamicIslandState.*;
 
-import cc.polyfrost.oneconfig.renderer.font.Font;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.font.Font;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 

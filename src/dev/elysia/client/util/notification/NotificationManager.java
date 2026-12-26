@@ -1,7 +1,7 @@
 package dev.elysia.client.util.notification;
 
-import cc.polyfrost.oneconfig.renderer.font.Font;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.font.Font;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.Priority;
 import dev.elysia.client.event.events.Render2DEvent;
@@ -19,6 +19,18 @@ import java.util.List;
  * 圆角胶囊 + blur + 10% 黑底 + drop shadow + 左侧类型色条 + 标题/描述。
  */
 public final class NotificationManager {
+
+    /** 按类型取 SVG 文件名（放 resources/client/svg/ 下）。 */
+    private static String iconFor(Notification.Type type) {
+        if (type == null) return "info.svg";
+        switch (type) {
+            case SUCCESS: return "success.svg";
+            case ERROR:   return "error.svg";
+            case WARNING: return "warning.svg";
+            case INFO:
+            default:      return "info.svg";
+        }
+    }
 
     public static final NotificationManager INSTANCE = new NotificationManager();
 
@@ -162,44 +174,47 @@ public final class NotificationManager {
     //  单条
     // ============================================================
 
-    private void renderOne(Notification n, float x, float y, float w, float h,
-                           float alpha) {
+    private void renderOne(Notification n, float x, float y, float w, float h, float alpha) {
         final int bg = RenderUtil.withAlpha(0x1A000000, alpha);      // 10% 黑
-        final int shadow = RenderUtil.withAlpha(0x40000000, alpha);  // drop shadow 替代白色描边
-        final int accent = RenderUtil.withAlpha(n.accentColor(), alpha);
+        final int shadow = RenderUtil.withAlpha(0x40000000, alpha);  // drop shadow
         final int titleCol = RenderUtil.withAlpha(0xFFFFFFFF, alpha);
 
-        // 1) drop shadow（NanoVG 绘制在矩形外侧；GL 队列的 blur 先于 NVG 帧执行，不会盖住卡片）
+        // 1) drop shadow
         RenderUtil.drawDropShadow(x, y, w, h, 3f, 1.5f, RADIUS, shadow);
 
-        // 2) blur + 10% 黑底（GL 队列）
+        // 2) blur + 10% 黑底
         if (BlurRenderer.isAvailable()) {
             NanoVGQueue.gl(() -> BlurRenderer.render(x, y, w, h, RADIUS));
         }
         RenderUtil.drawRoundedRect(x, y, w, h, RADIUS, bg);
 
-        // 3) 左侧竖条
-        float barW = 2.5f;
-        RenderUtil.drawRoundedRect(x + 5f, y + 5f, barW, h - 10f, barW / 2f, accent);
+        // 3) 左侧 SVG 图标（按类型）
+        float iconSize = 14f;
+        float iconX = x + 7f;
+        float iconY = y + (h - iconSize) / 2f;
+        int iconColor = RenderUtil.withAlpha(n.accentColor(), alpha);
+        RenderUtil.drawSvg(iconFor(n.type), iconX, iconY, iconSize, iconSize, iconColor);
 
-        // 4) 标题（+ 可选描述行）
-        float textMaxW = w - TEXT_PAD_LEFT - TEXT_PAD_RIGHT;
+        // 4) 文字起点：图标右侧 + 6 间距
+        float textX = iconX + iconSize + 6f;          // = x + 27
+        float textMaxW = w - (textX - x) - 12f;       // 右侧留 12
+
         float titleH = RenderUtil.getTextHeight(TITLE_SIZE, FONT_TITLE);
-        boolean hasMsg = !n.message.isEmpty();
+        boolean hasMsg = n.message != null && !n.message.isEmpty();
         float titleY = hasMsg
                 ? y + PAD_Y
                 : y + (h - titleH) / 2f;
 
         RenderUtil.drawString(
                 truncate(n.title, TITLE_SIZE, FONT_TITLE, textMaxW),
-                x + TEXT_PAD_LEFT, titleY, titleCol, TITLE_SIZE, FONT_TITLE, false);
+                textX, titleY, titleCol, TITLE_SIZE, FONT_TITLE, false);
 
         if (hasMsg) {
-            float msgY = y + PAD_Y + titleH + MSG_GAP;
+            float msgY = titleY + titleH + MSG_GAP;
             int msgCol = RenderUtil.withAlpha(0xFFB8B8B8, alpha);
             RenderUtil.drawString(
                     truncate(n.message, MSG_SIZE, FONT_MSG, textMaxW),
-                    x + TEXT_PAD_LEFT, msgY, msgCol, MSG_SIZE, FONT_MSG, false);
+                    textX, msgY, msgCol, MSG_SIZE, FONT_MSG, false);
         }
     }
 
@@ -209,9 +224,13 @@ public final class NotificationManager {
 
     private static float measureWidth(Notification n) {
         float titleW = RenderUtil.getStringWidth(n.title, TITLE_SIZE, FONT_TITLE);
-        float msgW = n.message.isEmpty() ? 0f
+        float msgW = (n.message == null || n.message.isEmpty()) ? 0f
                 : RenderUtil.getStringWidth(n.message, MSG_SIZE, FONT_MSG);
-        return Math.max(100f, TEXT_PAD_LEFT + Math.max(titleW, msgW) + TEXT_PAD_RIGHT);
+        float textW = Math.max(titleW, msgW);
+
+        // 左：7（图标左）+ 14（图标宽）+ 6（间距）= 27
+        // 右：12
+        return Math.max(120f, 7f + 14f + 6f + textW + 12f);
     }
 
     private static float measureHeight(Notification n) {

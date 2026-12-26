@@ -565,10 +565,7 @@ public abstract class GuiScreen extends Gui implements GuiYesNoCallback
         {
             while (Mouse.next())
             {
-                // === OneConfig: GUI 打开时 Minecraft.runTick 的鼠标块被 allowUserInput 挡住，
-                //     必须在这里补发 OneConfig 事件，否则 GUI 里的控件收不到鼠标输入 ===
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.RawMouseEvent(Mouse.getEventButton(), Mouse.getEventButtonState() ? 1 : 0));
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.MouseInputEvent(Mouse.getEventButton()));
+                // GUI 打开时 Minecraft.runTick 的鼠标块被 allowUserInput 挡住，在这里补发自研鼠标事件
                 dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.MouseEvent(Mouse.getEventButton(), Mouse.getEventButtonState() ? 1 : 0));
                 this.handleMouseInput();
             }
@@ -578,13 +575,7 @@ public abstract class GuiScreen extends Gui implements GuiYesNoCallback
         {
             while (Keyboard.next())
             {
-                // === Elysia + OneConfig: GUI 打开时也要把按键送进两个事件总线 ===
-                // (Minecraft.runTick 的 while(Keyboard.next()) 只在
-                //  currentScreen == null || allowUserInput 时执行；
-                //  这里若不补发 KeyInputEvent，KeyBindHandler 收不到按键，
-                //  RShift 关不掉 GUI、所有模块绑定键都会失效)
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.RawKeyEvent(Keyboard.getEventKey(), Keyboard.getEventKeyState() ? (Keyboard.isRepeatEvent() ? 2 : 1) : 0));
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.KeyInputEvent());
+                // GUI 打开时补发自研按键事件，RShift 与模块绑定键才能生效
                 dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.KeyEvent(Keyboard.getEventKey(), Keyboard.getEventKeyState()));
                 this.handleKeyboardInput();
             }

@@ -173,12 +173,10 @@ public class GuiIngame extends Gui
             this.drawTexturedModalRect(i / 2 - 7, j / 2 - 7, 0, 0, 16, 16);
         }
 
-        // === OneConfig HUD: 必须在 showCrosshair() 之外触发（F3 开启时 showCrosshair() 为 false），
-        //     否则 HudRenderEvent 不派发，Show in F3 开关会完全失效 ===
+        // === 自研 HUD: 必须在 showCrosshair() 之外触发（F3 开启时 showCrosshair() 为 false）===
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.Bloom2DEvent(dev.elysia.client.event.EventState.POST, scaledresolution, partialTicks));
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.NewRender2DEvent(partialTicks, scaledresolution));
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.HudRenderEvent(new cc.polyfrost.oneconfig.libs.universal.UMatrixStack(), partialTicks));
-        dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.RenderInGameEvent(scaledresolution, partialTicks, dev.elysia.client.event.events.RenderInGameEvent.Type.ExpBar));
+                dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.RenderInGameEvent(scaledresolution, partialTicks, dev.elysia.client.event.events.RenderInGameEvent.Type.ExpBar));
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.RenderInGameEvent(scaledresolution, partialTicks, dev.elysia.client.event.events.RenderInGameEvent.Type.PlayerStats));
 
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
@@ -408,8 +406,8 @@ public class GuiIngame extends Gui
 
                 dev.elysia.client.nvg.render.RenderUtil.drawRoundedRect(
                         barX, barY, barW, barH, radius, 0xA0101018);
-                dev.elysia.client.nvg.render.RenderUtil.drawRoundedOutline(
-                        barX, barY, barW, barH, radius, 1f, 0, 0x22FFFFFF);
+//                dev.elysia.client.nvg.render.RenderUtil.drawRoundedOutline(
+//                        barX, barY, barW, barH, radius, 1f, 0, 0x22FFFFFF);
 
                 for (int i = 0; i < 9; i++) {
                     float sx = barX + pad + i * slotW;
@@ -613,7 +611,7 @@ public class GuiIngame extends Gui
         Scoreboard scoreboard = p_180475_1_.getScoreboard();
         Collection collection = scoreboard.getSortedScores(p_180475_1_);
 
-        if (dev.elysia.client.hud.impl.ScoreboardHud.shouldHideVanilla()) return;
+        if (dev.elysia.client.gui.hud.impl.ScoreboardHud.shouldHideVanilla()) return;
 
         ArrayList arraylist = Lists.newArrayList(Iterables.filter(collection, new Predicate()
         {

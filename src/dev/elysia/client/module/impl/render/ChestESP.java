@@ -1,6 +1,7 @@
 package dev.elysia.client.module.impl.render;
 
-import cc.polyfrost.oneconfig.config.core.OneColor;
+import dev.elysia.client.config.OneColor;
+import dev.elysia.client.config.option.ColorOption;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.events.RenderWorldLastEvent;
 import dev.elysia.client.event.events.ScreenEvent;
@@ -52,12 +53,12 @@ public class ChestESP extends Module {
     public final Switch chest = new Switch("Chest", "", true);
     public final Switch enderChest = new Switch("EnderChest", "", true);
 
-    public final cc.polyfrost.oneconfig.config.options.impl.Color openedColor =
-            new cc.polyfrost.oneconfig.config.options.impl.Color(
+    public final dev.elysia.client.config.option.ColorOption openedColor =
+            new dev.elysia.client.config.option.ColorOption(
                     "Opened Color", "Color of chests you have already opened", true,
                     new OneColor(80, 220, 120, 70));
-    public final cc.polyfrost.oneconfig.config.options.impl.Color unopenedColor =
-            new cc.polyfrost.oneconfig.config.options.impl.Color(
+    public final dev.elysia.client.config.option.ColorOption unopenedColor =
+            new dev.elysia.client.config.option.ColorOption(
                     "Unopened Color", "Color of chests you have never opened", true,
                     new OneColor(255, 95, 70, 70));
 

@@ -84,8 +84,20 @@ public final class BlurRenderer {
     /** 探针：每个阶段最多打印 4 次 GL 错误。 */
     private static final Map<String, Integer> probeHits = new HashMap<>();
 
-    /** 排空全部 GL 错误并返回是否有过错误。 */
+    /** 帧号：由 EntityRenderer 每帧 +1，用于把全屏模糊链限制为一帧一次。 */
+    private static long frameId;
+    private static long preparedFrame = -1L;
+    private static int preparedW, preparedH;
+
+    /**
+     * 调试开关。默认关闭：{@code glGetError()} 是 CPU/GPU 同步点，每次调用都可能把渲染线程
+     * 卡到 GPU 跑完为止。一次 blur 里十来次探针是之前帧率掉得最狠的地方，正式路径全部跳过。
+     */
+    private static final boolean DEBUG_PROBE = false;
+
+    /** 排空全部 GL 错误并返回是否有过错误（仅 DEBUG_PROBE 时生效）。 */
     private static boolean probe(String stage) {
+        if (!DEBUG_PROBE) return false;
         boolean hit = false;
         int e;
         while ((e = GL11.glGetError()) != 0) {
@@ -113,6 +125,16 @@ public final class BlurRenderer {
         return !unavailable;
     }
 
+    /** 每帧调用一次（EntityRenderer 在 flush 队列之前），用于把全屏模糊链限制为一帧一次。 */
+    public static void beginFrame() {
+        frameId++;
+    }
+
+    /** 本帧内有裸 GL 绘制改变了屏幕内容时调用，使下一块模糊重新取快照。 */
+    public static void invalidateFrame() {
+        preparedFrame = -1L;
+    }
+
     public static boolean render(float x, float y, float w, float h, float radius) {
         if (unavailable || w <= 0f || h <= 0f) return false;
         Minecraft mc = Minecraft.getMinecraft();
@@ -138,9 +160,27 @@ public final class BlurRenderer {
         if (sy + sh > displayH) sh = displayH - sy;
         if (sw <= 0 || sh <= 0) return false;
 
-        while (GL11.glGetError() != 0) { /* drain */ }
+        // 一帧只做一次「全屏快照 + 4 遍模糊」；本帧后续所有矩形只跑一次轻量 mask quad
+        boolean needPrepare = preparedFrame != frameId
+                || preparedW != displayW || preparedH != displayH;
+        if (needPrepare) {
+            if (!prepareFrame(displayW, displayH, scale)) return false;
+            preparedFrame = frameId;
+            preparedW = displayW;
+            preparedH = displayH;
+        }
 
-        boolean ok = true;
+        return drawMask(x, y, w, h, radius,
+                sx / (float) displayW, sy / (float) displayH,
+                sw / (float) displayW, sh / (float) displayH);
+    }
+
+    /** 每帧一次的整屏快照 + 模糊链，结果留在 fboTex[1]（UV 0..1 对应整个屏幕）。 */
+    private static boolean prepareFrame(int displayW, int displayH, int scale) {
+        if (DEBUG_PROBE) {
+            while (GL11.glGetError() != 0) { /* drain */ }
+        }
+
         boolean scissorOn = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         boolean depthOn = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         boolean blendOn = GL11.glIsEnabled(GL11.GL_BLEND);
@@ -151,6 +191,7 @@ public final class BlurRenderer {
         probe("snapshot");
         if (scissorOn) GL11.glDisable(GL11.GL_SCISSOR_TEST);
 
+        boolean ok = true;
         try {
             ensureTargets(Math.max(1, displayW / 2), Math.max(1, displayH / 2));
             if (probe("ensureTargets")) ok = false;
@@ -163,11 +204,11 @@ public final class BlurRenderer {
 
             GlStateManager.enableTexture2D();
             GlStateManager.bindTexture(sceneTex);
-            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, sx, sy, sw, sh);
+            GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, displayW, displayH);
             if (probe("copy")) ok = false;
 
-            float uScale = sw / (float) sceneW;
-            float vScale = sh / (float) sceneH;
+            float uScale = displayW / (float) sceneW;
+            float vScale = displayH / (float) sceneH;
 
             if (ok) {
                 pass(0, sceneTex, 0f, 0f, uScale, vScale);
@@ -220,8 +261,15 @@ public final class BlurRenderer {
             unavailable = true;
             return false;
         }
+        return true;
+    }
 
-        // 带圆角遮罩画回屏幕（此时矩阵/视口已还原到 2D overlay 状态）
+    /** 从本帧已经模糊好的整屏纹理里按 UV 裁出目标矩形，并套圆角遮罩。 */
+    private static boolean drawMask(float x, float y, float w, float h, float radius,
+                                    float uvOffX, float uvOffY, float uvScaleX, float uvScaleY) {
+        int prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        int prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        boolean blendOn = GL11.glIsEnabled(GL11.GL_BLEND);
         try {
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
@@ -229,13 +277,12 @@ public final class BlurRenderer {
             GlStateManager.bindTexture(fboTex[1]);
             GlStateManager.color(1f, 1f, 1f, 1f);
             if (maskShader == null) maskShader = new ShaderUtils(MASK_FRAG, VERT);
-            maskShader.rememberProgram();
             maskShader.init();
             maskShader.setUniformi("tex", 0);
             maskShader.setUniformf("rectSize", w, h);
             maskShader.setUniformf("radius", radius);
-            maskShader.setUniformf("uvOffset", 0f, 0f);
-            maskShader.setUniformf("uvScale", 1f, 1f);
+            maskShader.setUniformf("uvOffset", uvOffX, uvOffY);
+            maskShader.setUniformf("uvScale", uvScaleX, uvScaleY);
             probe("mask-init");
             GL11.glBegin(GL11.GL_QUADS);
             GL11.glTexCoord2f(0f, 1f); GL11.glVertex2f(x, y);

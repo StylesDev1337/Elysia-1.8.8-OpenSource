@@ -1,6 +1,6 @@
 package dev.elysia.client.nvg;
 
-import cc.polyfrost.oneconfig.renderer.font.FontHelper;
+import dev.elysia.client.nvg.font.FontHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.renderer.GlStateManager;

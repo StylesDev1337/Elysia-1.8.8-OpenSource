@@ -296,78 +296,164 @@ public class InventoryUtil extends Util {
                 || isGodAxe(stack) || isKnockBackSlimeball(stack);
     }
 
-    public static boolean isBestSword(EntityPlayerSP player, ItemStack itemStack) {
-        double damage = 0.0;
-        ItemStack bestStack = null;
-        for (int i = 9; i < 45; ++i) {
-            double newDamage;
-            ItemStack stack = player.inventoryContainer.getSlot(i).getStack();
-            if (stack == null || !(stack.getItem() instanceof ItemSword)
-                    || !((newDamage = getItemDamage(stack)) > damage))
-                continue;
-            damage = newDamage;
-            bestStack = stack;
+    /**
+     * 剑的伤害评分：优先取属性里的 generic.attackDamage（含锋利 / 火焰附加）；
+     * 属性缺失时（服务端自定义 NBT 覆盖了原版 AttributeModifiers、或写了零值）
+     * 退回 ItemSword 构造器同一套公式 {@code 4 + 材质伤害} 兜底。
+     *
+     * <p>没有这个兜底时属性缺失的剑评分恒为 0 → {@link #isBestSword} 全部判否
+     * → 所有剑都被 InvCleaner 当垃圾扔掉 → 空手打架。
+     */
+    public static double getSwordScore(ItemStack stack) {
+        if (stack == null) return 0.0;
+        double damage = getItemDamage(stack);
+        if (damage > 0.0) return damage;
+        if (!(stack.getItem() instanceof ItemSword)) return damage;
+        damage = 4.0 + ((ItemSword) stack.getItem()).getDamageVsEntity();
+        if (stack.isItemEnchanted()) {
+            damage += EnchantmentHelper.getEnchantmentLevel(Enchantment.fireAspect.effectId, stack);
+            damage += (double) EnchantmentHelper.getEnchantmentLevel(Enchantment.sharpness.effectId, stack) * 1.25;
         }
-        return bestStack == itemStack || getItemDamage(itemStack) > damage;
+        return damage;
+    }
+
+    /**
+     * 并列最高分时的取舍：优先留在快捷栏（36..44）的那件，其次取槽位更小的，
+     * 保证同样的装备只有一件被选为「最佳」，其余同分副本归垃圾清理。
+     */
+    private static boolean preferTieSlot(int candidate, int current) {
+        boolean candHot = candidate >= ONLY_HOT_BAR_BEGIN;
+        boolean curHot = current >= ONLY_HOT_BAR_BEGIN;
+        if (candHot != curHot) return candHot;
+        return candidate < current;
+    }
+
+    /**
+     * 背包里伤害最高的剑所在槽位（9..44）；并列只选一个（优先快捷栏、再取最小槽位）。
+     * 没有剑返回 -1。
+     *
+     * <p>为什么只选一个：旧实现把所有并列最高分的剑都当「最好」（{@code >= best}），
+     * 结果同分的多余剑既不会被选进目标槽，也不会进 trash，永远留在背包里。
+     */
+    public static int findBestSwordSlot(EntityPlayerSP player) {
+        int bestSlot = -1;
+        double bestScore = 0.0;
+        for (int i = 9; i < 45; ++i) {
+            ItemStack stack = player.inventoryContainer.getSlot(i).getStack();
+            if (stack == null || !(stack.getItem() instanceof ItemSword)) continue;
+            double score = getSwordScore(stack);
+            if (bestSlot == -1 || score > bestScore
+                    || (score == bestScore && preferTieSlot(i, bestSlot))) {
+                bestScore = score;
+                bestSlot = i;
+            }
+        }
+        return bestSlot;
+    }
+
+    /** 是否是背包里伤害最高的那把剑（并列时只有 {@link #findBestSwordSlot} 选中的那把为 true）。 */
+    public static boolean isBestSword(EntityPlayerSP player, ItemStack itemStack) {
+        if (itemStack == null) return false;
+        int slot = findBestSwordSlot(player);
+        return slot != -1 && player.inventoryContainer.getSlot(slot).getStack() == itemStack;
+    }
+
+    /**
+     * 指定部位（armorType 0..3）防护最高的那件盔甲所在槽位（5..44，含已穿戴的 5..8）；
+     * 并列只选一个：优先身上已穿戴的那件，其次快捷栏，再取最小槽位。没有返回 -1。
+     */
+    public static int findBestArmorSlot(EntityPlayerSP player, int armorType) {
+        int bestSlot = -1;
+        double best = -1.0;
+        final int wornSlot = armorType + 5;
+        for (int i = 5; i < 45; ++i) {
+            ItemStack stack = player.inventoryContainer.getSlot(i).getStack();
+            if (stack == null || !(stack.getItem() instanceof ItemArmor)) continue;
+            ItemArmor armor = (ItemArmor) stack.getItem();
+            if (armor.armorType != armorType) continue;
+            double reduction = getDamageReduction(stack);
+            boolean better;
+            if (bestSlot == -1 || reduction > best) {
+                better = true;
+            } else if (reduction == best) {
+                // 并列：已穿戴的那件最优；否则按快捷栏/槽位顺序
+                if (i == wornSlot) better = true;
+                else if (bestSlot == wornSlot) better = false;
+                else better = preferTieSlot(i, bestSlot);
+            } else {
+                better = false;
+            }
+            if (better) {
+                best = reduction;
+                bestSlot = i;
+            }
+        }
+        return bestSlot;
     }
 
     public static boolean isBestArmor(EntityPlayerSP player, ItemStack itemStack) {
+        if (itemStack == null || !(itemStack.getItem() instanceof ItemArmor)) return false;
         ItemArmor itemArmor = (ItemArmor) itemStack.getItem();
-        double reduction = 0.0;
-        ItemStack bestStack = null;
-        for (int i = 5; i < 45; ++i) {
-            double newReduction;
-            ItemStack stack = player.inventoryContainer.getSlot(i).getStack();
-            if (stack == null || !(stack.getItem() instanceof ItemArmor)
-                    || stack.getItem().getUnlocalizedName().equalsIgnoreCase("item.helmetChain")
-                    || stack.getItem().getUnlocalizedName().equalsIgnoreCase("item.leggingsChain"))
-                continue;
-            ItemArmor stackArmor = (ItemArmor) stack.getItem();
-            if (stackArmor.armorType != itemArmor.armorType
-                    || !((newReduction = getDamageReduction(stack)) > reduction))
-                continue;
-            reduction = newReduction;
-            bestStack = stack;
-        }
-        return bestStack == itemStack || getDamageReduction(itemStack) > reduction;
+        int slot = findBestArmorSlot(player, itemArmor.armorType);
+        return slot != -1 && player.inventoryContainer.getSlot(slot).getStack() == itemStack;
     }
 
     public static int getToolType(ItemStack stack) {
-        ItemTool tool = (ItemTool) stack.getItem();
-        if (tool instanceof ItemPickaxe) return 0;
-        if (tool instanceof ItemAxe) return 1;
-        if (tool instanceof ItemSpade) return 2;
+        if (stack == null || stack.getItem() == null) return -1;
+        if (stack.getItem() instanceof ItemPickaxe) return 0;
+        if (stack.getItem() instanceof ItemAxe) return 1;
+        if (stack.getItem() instanceof ItemSpade) return 2;
+        if (stack.getItem() instanceof ItemShears) return 3;   // ★ 剪刀
         return -1;
     }
 
-    public static boolean isBestTool(EntityPlayerSP player, ItemStack itemStack) {
-        int type = getToolType(itemStack);
-        Tool bestTool = new Tool(-1, -1.0, null);
+    /** 指定工具类型（0 镐 / 1 斧 / 2 锹 / 3 剪刀）效率最高的槽位（9..44）；并列只选一个（优先快捷栏、再取最小槽位）。 */
+    public static int findBestToolSlot(EntityPlayerSP player, int toolType) {
+        if (toolType < 0) return -1;
+        int bestSlot = -1;
+        double best = -1.0;
         for (int i = 9; i < 45; ++i) {
-            double efficiency;
             ItemStack stack = player.inventoryContainer.getSlot(i).getStack();
-            if (stack == null || !(stack.getItem() instanceof ItemTool)
-                    || type != getToolType(stack)
-                    || !((efficiency = getToolEfficiency(stack)) > bestTool.getEfficiency()))
-                continue;
-            bestTool = new Tool(i, efficiency, stack);
+            if (stack == null || getToolType(stack) != toolType) continue;
+            double efficiency = getToolEfficiency(stack);
+            if (bestSlot == -1 || efficiency > best
+                    || (efficiency == best && preferTieSlot(i, bestSlot))) {
+                best = efficiency;
+                bestSlot = i;
+            }
         }
-        return bestTool.getStack() == itemStack || getToolEfficiency(itemStack) > bestTool.getEfficiency();
+        return bestSlot;
+    }
+
+    public static boolean isBestTool(EntityPlayerSP player, ItemStack itemStack) {
+        if (itemStack == null) return false;
+        int type = getToolType(itemStack);
+        if (type < 0) return false;
+        int slot = findBestToolSlot(player, type);
+        return slot != -1 && player.inventoryContainer.getSlot(slot).getStack() == itemStack;
+    }
+
+    /** 附魔最好的弓所在槽位（9..44）；并列只选一个（优先快捷栏、再取最小槽位）。 */
+    public static int findBestBowSlot(EntityPlayerSP player) {
+        int bestSlot = -1;
+        double best = -1.0;
+        for (int i = 9; i < 45; ++i) {
+            ItemStack stack = player.inventoryContainer.getSlot(i).getStack();
+            if (stack == null || !(stack.getItem() instanceof ItemBow)) continue;
+            double damage = getBowDamage(stack);
+            if (bestSlot == -1 || damage > best
+                    || (damage == best && preferTieSlot(i, bestSlot))) {
+                best = damage;
+                bestSlot = i;
+            }
+        }
+        return bestSlot;
     }
 
     public static boolean isBestBow(EntityPlayerSP player, ItemStack itemStack) {
-        double bestBowDmg = -1.0;
-        ItemStack bestBow = null;
-        for (int i = 9; i < 45; ++i) {
-            double damage;
-            ItemStack stack = player.inventoryContainer.getSlot(i).getStack();
-            if (stack == null || !(stack.getItem() instanceof ItemBow)
-                    || !((damage = getBowDamage(stack)) > bestBowDmg))
-                continue;
-            bestBow = stack;
-            bestBowDmg = damage;
-        }
-        return itemStack == bestBow || getBowDamage(itemStack) > bestBowDmg;
+        if (itemStack == null) return false;
+        int slot = findBestBowSlot(player);
+        return slot != -1 && player.inventoryContainer.getSlot(slot).getStack() == itemStack;
     }
 
     public static double getDamageReduction(ItemStack stack) {
@@ -408,6 +494,20 @@ public class InventoryUtil extends Util {
     }
 
     public static float getToolEfficiency(ItemStack itemStack) {
+        if (itemStack == null || itemStack.getItem() == null) return 0f;
+
+        if (itemStack.getItem() instanceof ItemShears) {
+            // 剪刀原版效率：默认 15（挖蜘蛛网、羊毛、树叶），效率附魔额外加
+            float efficiency = 15f;
+            int lvl = EnchantmentHelper.getEnchantmentLevel(Enchantment.efficiency.effectId, itemStack);
+            if (lvl > 0) {
+                efficiency += (float) (lvl * lvl + 1);
+            }
+            return efficiency;
+        }
+
+        if (!(itemStack.getItem() instanceof ItemTool)) return 0f;
+
         ItemTool tool = (ItemTool) itemStack.getItem();
         float efficiency = tool.getToolMaterial().getEfficiencyOnProperMaterial();
         int lvl = EnchantmentHelper.getEnchantmentLevel(Enchantment.efficiency.effectId, itemStack);
@@ -463,22 +563,6 @@ public class InventoryUtil extends Util {
             }
         }
         return true;
-    }
-
-    private static class Tool {
-        private final int slot;
-        private final double efficiency;
-        private final ItemStack stack;
-
-        public Tool(int slot, double efficiency, ItemStack stack) {
-            this.slot = slot;
-            this.efficiency = efficiency;
-            this.stack = stack;
-        }
-
-        public int getSlot() { return this.slot; }
-        public double getEfficiency() { return this.efficiency; }
-        public ItemStack getStack() { return this.stack; }
     }
 
     public enum ClickType {

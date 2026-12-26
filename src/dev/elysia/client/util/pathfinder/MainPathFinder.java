@@ -25,6 +25,7 @@ public class MainPathFinder {
     }
 
     public static boolean isValid(int x, int y, int z, boolean checkGround) {
+        if (Minecraft.getMinecraft() == null || Minecraft.getMinecraft().theWorld == null) return false;
         BlockPos block1 = new BlockPos(x, y, z);
         BlockPos block2 = new BlockPos(x, y + 1, z);
         BlockPos block3 = new BlockPos(x, y - 1, z);
@@ -33,8 +34,9 @@ public class MainPathFinder {
     }
 
     private static boolean isNotPassable(BlockPos block) {
-        Block b = Minecraft.getMinecraft().theWorld.getBlockState(
-                new BlockPos(block.getX(), block.getY(), block.getZ())).getBlock();
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null) return true;
+        Block b = mc.theWorld.getBlockState(block).getBlock();
         return b.isOpaqueCube() || b instanceof net.minecraft.block.BlockSlab
                 || b instanceof net.minecraft.block.BlockStairs || b instanceof net.minecraft.block.BlockCactus
                 || b instanceof net.minecraft.block.BlockChest || b instanceof net.minecraft.block.BlockEnderChest
@@ -50,14 +52,16 @@ public class MainPathFinder {
     }
 
     private static boolean canWalkOn(BlockPos block) {
-        Block b = Minecraft.getMinecraft().theWorld.getBlockState(
-                new BlockPos(block.getX(), block.getY(), block.getZ())).getBlock();
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null) return false;
+        Block b = mc.theWorld.getBlockState(block).getBlock();
         return !(b instanceof net.minecraft.block.BlockFence) && !(b instanceof net.minecraft.block.BlockWall);
     }
 
     public static boolean canPassThrough(BlockPos pos) {
-        Block block = Minecraft.getMinecraft().theWorld.getBlockState(
-                new BlockPos(pos.getX(), pos.getY(), pos.getZ())).getBlock();
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null || mc.theWorld == null) return false;
+        Block block = mc.theWorld.getBlockState(pos).getBlock();
         return block.getMaterial() == Material.air || block.getMaterial() == Material.plants
                 || block.getMaterial() == Material.vine || block == Blocks.ladder || block == Blocks.water
                 || block == Blocks.flowing_water || block == Blocks.fire || block == Blocks.portal;
@@ -74,6 +78,7 @@ public class MainPathFinder {
         Vec3 lastDashLoc = null;
         ArrayList<Vec3> path = new ArrayList<Vec3>();
         ArrayList<Vec3> pathFinderPath = pathfinder.getPath();
+        if (pathFinderPath.isEmpty()) return path;
         for (Vec3 pathElm : pathFinderPath) {
             if (i == 0 || i == pathFinderPath.size() - 1) {
                 if (lastLoc != null) {
@@ -118,6 +123,7 @@ public class MainPathFinder {
             lastLoc = pathElm;
             ++i;
         }
-        return path;
+        // 折线太多说明地形绕，交给 TPAura 判定放弃，避免一次攻击刷几十个位置包
+        return path.size() > 24 ? new ArrayList<Vec3>() : path;
     }
 }

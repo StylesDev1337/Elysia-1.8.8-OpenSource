@@ -1,5 +1,6 @@
 package dev.elysia.client.module.impl.render.targethud;
 
+import dev.elysia.client.module.impl.render.HUD;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.client.SmoothFloat;
 
@@ -41,10 +42,10 @@ public final class TargetHudRetro extends TargetHudStyle {
                 : new Color(255, 255, 255, 140 + (int) (60f * highlightAnim.get())).getRGB();
 
         // 毛玻璃底 + 血量填充高亮（两个 scissor 区域分别画两层）
-        blurBackground(x, cy, w, H, 9f, 0x99181818);
+        blurBackground(x, cy, w, H, 9f, HUD.panelBg());   // 主题底色：Dark 10% 黑 / Light 10% 白 + blur
 
         RenderUtil.enableScissor(x + barW, cy, w - barW, H);
-        RenderUtil.drawRoundedRect(x, cy, w, H, 9f, 0x99181818);
+        RenderUtil.drawRoundedRect(x, cy, w, H, 9f, HUD.panelBg());
         TargetHudUtil.text(name, x + 60f, cy + midY, -1, 18f, TargetHudUtil.SEMIBOLD);
         TargetHudUtil.text(health, x + 60f, cy + midY + th / 2f + 7.5f, -1, 14f, TargetHudUtil.MONO);
         RenderUtil.disableScissor();

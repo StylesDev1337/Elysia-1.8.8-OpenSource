@@ -1,10 +1,9 @@
 package dev.elysia.client.module;
 
-import cc.polyfrost.oneconfig.config.Config;
-import cc.polyfrost.oneconfig.config.core.OneKeyBind;
-import cc.polyfrost.oneconfig.config.data.Mod;
-import cc.polyfrost.oneconfig.config.options.impl.KeyBind;
 import dev.elysia.client.config.ModuleConfigStore;
+import dev.elysia.client.config.OneKeyBind;
+import dev.elysia.client.config.option.KeyBindOption;
+import dev.elysia.client.config.option.WrappedValue;
 import dev.elysia.client.event.EventManager;
 import dev.elysia.client.gui.island.DynamicIslandManager;
 import dev.elysia.client.util.client.NullPointerHelper;
@@ -12,27 +11,35 @@ import dev.elysia.client.util.client.SoundUtil;
 import dev.elysia.client.util.notification.NotificationManager;
 import net.minecraft.client.Minecraft;
 
-import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
- * 模块基类 —— 模块即 OneConfig.Config。
+ * 模块基类 —— 自研 Option 体系，不再继承 OneConfig.Config。
  *
- * <p>每个模块继承本类，设置项声明为 {@code dev.elysia.client.module.setting.*} 字段
- * （它们继承自 OneConfig 的 impl 控件，因此会被 OneConfig 自动渲染进设置页），
+ * <p>每个模块继承本类，设置项声明为 {@code dev.elysia.client.module.setting.*} 或
+ * {@code dev.elysia.client.config.option.*} 字段，由 {@link dev.elysia.client.config.ConfigCodec}
+ * 统一序列化到 {@code Elysia/modules.json} 与 {@code Elysia/hud.json}（与旧格式逐字段兼容）。
  * 构造器最后一行调用 {@link #initialize()}。
  *
- * <p>启用 = 注册到 Elysia 事件总线并回调 onEnable，禁用反之；右 Shift 由 OneConfig 统一打开菜单。
+ * <p>启用 = 注册到 Elysia 事件总线并回调 onEnable；右 Shift 打开自研 ClickGui。
  */
-public abstract class Module extends Config {
+public abstract class Module {
 
     protected static final Minecraft mc = Minecraft.getMinecraft();
 
-    /** 按键绑定选项（显示在模块设置页顶部，按下切换模块）。 */
-    public final KeyBind bind;
+    /** 模块开关（JSON key 为 "Enabled"，与旧 OneConfig 配置兼容）。 */
+    public final WrappedValue<Boolean> enabled = new WrappedValue<Boolean>("Enabled", false);
 
+    /** 按键绑定选项（ClickGui 设置页顶部，按下切换模块）。 */
+    public final KeyBindOption bind;
+
+    private final String name;
     private final Category category;
     private transient boolean eventRegistered = false;
     private transient boolean initialized = false;
+    private transient final List<Consumer<Boolean>> toggleListeners = new ArrayList<Consumer<Boolean>>();
 
     protected Module(String name, Category category) {
         this(name, category, false, 0);
@@ -43,56 +50,24 @@ public abstract class Module extends Config {
     }
 
     protected Module(String name, Category category, boolean defaultEnabled, int defaultBind) {
-        super(new Mod(name, category),
-                name.toLowerCase(Locale.ROOT).replace(' ', '-') + ".json",
-                false, true);
+        this.name = name;
         this.category = category;
-        this.bind = new KeyBind("Bind", "", 1,
+        this.bind = new KeyBindOption("Bind", "", 1,
                 new OneKeyBind(defaultBind > 0 ? defaultBind : 0));
         if (defaultEnabled || getClass().isAnnotationPresent(DefaultOpen.class)) {
             this.enabled.setValue(true);
         }
     }
 
-    /**
-     * 完成初始化。必须是模块构造器的最后一行。
-     * 加载 OneConfig 配置、生成设置页、注册按键与开关监听，并登记到 ModuleManager。
-     */
-    @Override
+    /** 完成初始化。必须是模块构造器的最后一行。 */
     public void initialize() {
         if (initialized) return;
         initialized = true;
 
-        // 先用统一 modules.json 覆盖本模块的 Option 值，再生成 option list。
-        // 必须在 super.initialize() 之前：OneConfig 在 super 里按旧的逐模块文件判断
-        // 是否存在并可能 save()，我们要确保那时内存值已是磁盘上的最新值。
+        // 先从统一 modules.json 覆盖本模块的 Option 值，再注册事件与模块管理器。
         ModuleConfigStore.INSTANCE.loadModule(this);
 
-        super.initialize();
-
-        registerKeyBind(bind.getValue(), () -> {
-            if (Minecraft.getMinecraft().currentScreen == null) {
-                toggle();
-            }
-        });
-
-        registerToggleListener(state -> {
-            if (state) {
-                registerEvents();
-                onEnable();
-                NotificationManager.INSTANCE.success(this.getName() + " was enabled.");
-                SoundUtil.toggleOn();
-            } else {
-                unregisterEvents();
-                onDisable();
-                SoundUtil.toggleOff();
-                NotificationManager.INSTANCE.error(this.getName() + " was disabled.");
-            }
-            // 通知走 Notifications 内部对 NotificationsModule 的检测，这里不再直接 send
-            DynamicIslandManager.onModuleToggled(this);
-        });
-
-        // 首次加载即开启时补注册（监听器刚装上还没触发过）
+        // 首次加载即开启时补注册（监听器在 load 阶段不会触发）
         if (isEnabled()) {
             registerEvents();
             onEnable();
@@ -117,55 +92,81 @@ public abstract class Module extends Config {
         }
     }
 
-    /** 切换开关（GUI 顶部开关 / 按键绑定 / .toggle 指令都走这里）。 */
+    /** 开关状态变化监听（NotificationsModule 等模块用）。 */
+    public void registerToggleListener(Consumer<Boolean> listener) {
+        if (listener != null) toggleListeners.add(listener);
+    }
+
+    /** 切换开关（ClickGui / 按键绑定 / .toggle 指令都走这里）。 */
     public final void toggle() {
         setEnabled(!isEnabled());
-        // 立即落盘：绑定键走的 toggle() 没有别的 save() 调用，若不写盘要等
-        // ConfigCore 的 30 秒定时保存；期间任何 reInitAll()/loadModule() 都会
-        // 按磁盘旧值把刚切开的模块又关回去。
         save();
     }
 
     public void setEnabled(boolean e) {
-        setEnable(e); // OneConfig enabled.setValue 会触发 toggleListener
+        if (enabled.getValue() != null && enabled.getValue() == e) return;
+        enabled.setValue(e);
+        applyToggleState(e);
     }
 
     /** 兼容旧代码。 */
     public void setEnable(boolean e) {
-        super.setEnable(e);
+        setEnabled(e);
+    }
+
+    private void applyToggleState(boolean state) {
+        if (state) {
+            registerEvents();
+            onEnable();
+            NotificationManager.INSTANCE.success(this.getName() + " was enabled.");
+            SoundUtil.toggleOn();
+        } else {
+            unregisterEvents();
+            onDisable();
+            SoundUtil.toggleOff();
+            NotificationManager.INSTANCE.error(this.getName() + " was disabled.");
+        }
+        DynamicIslandManager.onModuleToggled(this);
+        for (Consumer<Boolean> listener : toggleListeners) {
+            listener.accept(state);
+        }
+    }
+
+    public boolean isEnabled() {
+        return enabled.getValue() != null && enabled.getValue();
     }
 
     // ---- 配置持久化：全部落到统一 modules.json，而不是每模块一个文件 ----
 
-    /** OneConfig 在 initialize()/ConfigCore 定时保存里都会调用，改道统一仓库。 */
-    @Override
     public void save() {
         ModuleConfigStore.INSTANCE.saveModule(this);
     }
 
-    /** OneConfig 在逐模块文件存在时调用，改道统一仓库（幂等）。 */
-    @Override
     public void load() {
         ModuleConfigStore.INSTANCE.loadModule(this);
     }
 
-    /** 切换 profile 时 OneConfig 重新加载，改道统一仓库。 */
-    @Override
     public void reInitialize() {
         ModuleConfigStore.INSTANCE.loadModule(this);
     }
 
-    public String getName() { return mod.name; }
+    public String getName() { return name; }
     public Category getCategory() { return category; }
 
     /** 首个绑定键（0 = 未绑定）。 */
     public int getKey() {
-        return bind.getValue().getKeyBinds().isEmpty() ? 0 : bind.getValue().getKeyBinds().get(0);
+        OneKeyBind kb = bind.getValue();
+        return kb == null || kb.getKeyBinds().isEmpty() ? 0 : kb.getKeyBinds().get(0);
     }
 
     public void setKey(int key) {
-        bind.getValue().clearKeys();
-        if (key > 0) bind.getValue().addKey(key);
+        OneKeyBind kb = bind.getValue();
+        if (kb == null) {
+            kb = new OneKeyBind();
+            bind.setValue(kb);
+        }
+        kb.clearKeys();
+        if (key > 0) kb.addKey(key);
         save();
     }
 
@@ -177,9 +178,9 @@ public abstract class Module extends Config {
     }
 
     public String getSuffix() {
-        return  "";
+        return "";
     }
 
     @Override
-    public String toString() { return mod.name; }
+    public String toString() { return name; }
 }

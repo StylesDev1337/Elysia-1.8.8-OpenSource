@@ -14,7 +14,7 @@
  */
 package org.lwjgl.opengl;
 
-import cc.polyfrost.oneconfig.internal.renderer.Lwjgl2FunctionProvider;
+import dev.elysia.client.nvg.Lwjgl2FunctionProvider;
 import org.lwjgl.system.FunctionProvider;
 
 public final class GL {

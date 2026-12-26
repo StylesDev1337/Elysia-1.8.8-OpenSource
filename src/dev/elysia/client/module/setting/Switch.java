@@ -1,34 +1,46 @@
 package dev.elysia.client.module.setting;
 
+import dev.elysia.client.config.option.Option;
+
 import java.util.function.Consumer;
 
 /**
- * 布尔开关 —— 继承 OneConfig 的 Switch 以获得 GUI 渲染，保留 Elysia 的构造器风格与 onChange API。
+ * 布尔开关 —— 自研实现（不再依赖 OneConfig），保留 Index 的构造器风格与 onChange API。
  */
-public final class Switch extends cc.polyfrost.oneconfig.config.options.impl.Switch implements Setting<Boolean> {
+public final class Switch extends Option<Boolean> implements Setting<Boolean> {
+
+    private final String description;
+    private final int size;
 
     private Consumer<Boolean> onChange;
 
     public Switch(String label, String description, boolean defaultValue) {
-        super(label, description, defaultValue);
+        this(label, description, 1, defaultValue);
+    }
+
+    public Switch(String label, String description, int size, boolean defaultValue) {
+        super(label, defaultValue);
+        this.description = description == null ? "" : description;
+        this.size = size;
     }
 
     public Switch(String label, boolean defaultValue) {
-        this(label, "", defaultValue);
+        this(label, "", 1, defaultValue);
     }
 
-    /** 避免 OneConfig reset() 在构造期触发 Config 序列化。 */
-    @Override
-    public void reset() {
-        this.value = getDefaultValue();
+    public String getDescription() {
+        return description;
     }
 
-    /** Elysia 兼容：业务代码用 isEnabled() 读开关。 */
+    public int getSize() {
+        return size;
+    }
+
+    /** 业务代码用 isEnabled() 读开关。 */
     public boolean isEnabled() {
-        return getValue();
+        return getValue() != null && getValue();
     }
 
-    /** Elysia 兼容：值变化回调（OneConfig 的 basicOption listener 之外额外触发）。 */
     public Switch onChange(Consumer<Boolean> consumer) {
         this.onChange = consumer;
         return this;
@@ -36,7 +48,7 @@ public final class Switch extends cc.polyfrost.oneconfig.config.options.impl.Swi
 
     @Override
     public void setValue(Boolean value) {
-        super.setValue(value);
-        if (onChange != null) onChange.accept(value);
+        super.setValue(value == null ? Boolean.FALSE : value);
+        if (onChange != null) onChange.accept(getValue());
     }
 }

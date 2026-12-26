@@ -23,7 +23,7 @@ import static org.lwjgl.nanovg.NanoVG.*;
  *   <li>{@link #render(float, float)} 在当前 NanoVG 帧里绘制。</li>
  * </ul>
  *
- * <p>调用点：{@code MainMenu} / {@code GuiAccounts} / {@code ModernMultiplayer} 的
+ * <p>调用点：{@code CustomMainMenu} / {@code GuiAccounts} / {@code ModernMultiplayer} 的
  * {@code drawScreen} 里 {@code ElysiaClient.INSTANCE.wallpaperEngine.render(width, height)}，
  * 并在各自 {@code initGui()} 里调 {@code shuffle()} 以每次进入菜单换图。
  */
@@ -31,8 +31,7 @@ public class WallpaperEngine {
 
     /** 资源路径（classpath 根，即 src/main/resources 下）。 */
     private static final String[] WALLPAPERS = {
-            "/client/image/background1.jpg",
-            "/client/image/background2.jpg"
+            "/client/image/background1.jpg"
     };
 
     private final Random random = new Random();

@@ -1,8 +1,6 @@
 package dev.elysia.client.config;
 
-import cc.polyfrost.oneconfig.config.Config;
-import cc.polyfrost.oneconfig.config.core.ConfigUtils;
-import cc.polyfrost.oneconfig.config.options.impl.HUD;
+import dev.elysia.client.config.option.HudOption;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -41,9 +39,8 @@ import java.util.Set;
  *   <li>{@code Elysia/hud.json}      —— 所有 HUD 元素的位置/缩放/显示开关，按 HUD label 分组。</li>
  * </ul>
  *
- * <p>序列化/反序列化完全复用 OneConfig 的 {@link Config#saveConfig} /
- * {@link Config#parseConfig}，所以 Option / WrappedValue / KeyBind / HUD 的字段类型
- * 与逐模块文件时代完全一致，只是容器换成了「一个文件多模块」+「HUD 独立文件」。
+ * <p>序列化/反序列化走自研 {@link ConfigCodec}，JSON 格式与 OneConfig 版本逐字段一致，
+ * 所以旧 Option / WrappedValue / KeyBind / HUD 的字段类型与逐模块文件时代完全一致，只是容器换成了「一个文件多模块」+「HUD 独立文件」。
  *
  * <p>HUD 在 OneConfig 里是模块的一个 {@link HUD} option，默认会被序列化进模块节点。
  * 这里在保存时按字段类型把它摘出来写进 hud.json，加载时再合回去，因此 OneConfig
@@ -114,10 +111,10 @@ public final class ModuleConfigStore {
      * 主模式：写进 modules.json，HUD 部分拆到 hud.json；
      * 预设模式：只写当前加载的预设文件（HUD 也一起写进预设的模块段），不碰 modules.json / hud.json。
      */
-    public synchronized void saveModule(Config config) {
+    public synchronized void saveModule(Module config) {
         String key = moduleKey(config);
         try {
-            JsonObject section = Config.saveConfig(new JsonObject(), config);
+            JsonObject section = ConfigCodec.save(config);
             if (activePresetName != null) {
                 if (legacyPresetModule != null) {
                     // 旧版单模块文件顶层直接是设置项：只回写它对应的那个模块。
@@ -143,7 +140,7 @@ public final class ModuleConfigStore {
     }
 
     /** 从 modules.json + hud.json 恢复某个模块的 Option 值。 */
-    public synchronized void loadModule(Config config) {
+    public synchronized void loadModule(Module config) {
         String key = moduleKey(config);
         JsonElement section = root().get(key);
         JsonObject merged;
@@ -167,7 +164,7 @@ public final class ModuleConfigStore {
         }
         if (!hasHud && (section == null || !section.isJsonObject())) return;
         try {
-            Config.parseConfig(merged, config);
+            ConfigCodec.load(merged, config);
         } catch (Exception e) {
             System.out.println("[Elysia] failed to load module config '" + key + "': " + e);
         }
@@ -385,7 +382,7 @@ public final class ModuleConfigStore {
         int saved = 0;
         for (Module module : ModuleManager.INSTANCE.all()) {
             try {
-                preset.add(moduleKey(module), Config.saveConfig(new JsonObject(), module));
+                preset.add(moduleKey(module), ConfigCodec.save(module));
                 saved++;
             } catch (Exception e) {
                 System.out.println("[Elysia] failed to snapshot module '" + moduleKey(module) + "': " + e);
@@ -429,7 +426,7 @@ public final class ModuleConfigStore {
      * @param preferSectionHud true 时如果预设的模块段里自带 HUD 节点就用它，否则用 hud.json 的值；
      *                         false 时始终用 hud.json（主配置的模块段不包含 HUD）。
      */
-    private boolean applySection(Config config, JsonObject section, boolean preferSectionHud) {
+    private boolean applySection(Module config, JsonObject section, boolean preferSectionHud) {
         try {
             JsonObject merged = copyObject(section);
             for (String label : hudLabels(config)) {
@@ -437,7 +434,7 @@ public final class ModuleConfigStore {
                 JsonElement hudNode = hud().get(label);
                 if (hudNode != null) merged.add(label, hudNode);
             }
-            Config.parseConfig(merged, config);
+            ConfigCodec.load(merged, config);
             return true;
         } catch (Exception e) {
             System.out.println("[Elysia] failed to apply config '" + moduleKey(config) + "': " + e);
@@ -473,15 +470,17 @@ public final class ModuleConfigStore {
         writeJson(file, presetRoot);
     }
 
-    /** 反射找出模块里所有 HUD option 的 label（它们在 saveConfig 里作为 key）。 */
-    private static List<String> hudLabels(Config config) {
+    /** 反射找出模块里所有 HUD option 的 label（它们在 ConfigCodec 里作为 key）。 */
+    private static List<String> hudLabels(Module config) {
         List<String> labels = new ArrayList<>();
-        for (Field field : ConfigUtils.getAllFields(config.getClass())) {
+        for (Field field : ConfigCodec.getAllFields(config.getClass())) {
             if (Modifier.isStatic(field.getModifiers()) || Modifier.isTransient(field.getModifiers())) continue;
-            if (!HUD.class.isAssignableFrom(field.getType())) continue;
+            if (!HudOption.class.isAssignableFrom(field.getType())) continue;
             try {
                 Object value = field.get(config);
-                if (value instanceof HUD) labels.add(((HUD) value).getLabel());
+                if (value instanceof HudOption) {
+                    labels.add(((HudOption) value).getLabel());
+                }
             } catch (IllegalAccessException ignored) {
             }
         }
@@ -643,10 +642,8 @@ public final class ModuleConfigStore {
         }
     }
 
-    private static String moduleKey(Config config) {
-        if (config.mod != null && config.mod.name != null && !config.mod.name.isEmpty()) {
-            return config.mod.name;
-        }
-        return config.getClass().getSimpleName();
+    private static String moduleKey(Module config) {
+        String name = config.getName();
+        return (name != null && !name.isEmpty()) ? name : config.getClass().getSimpleName();
     }
 }

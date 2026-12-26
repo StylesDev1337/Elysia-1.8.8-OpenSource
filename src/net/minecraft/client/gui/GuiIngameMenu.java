@@ -2,7 +2,7 @@ package net.minecraft.client.gui;
 
 import java.io.IOException;
 
-import dev.elysia.client.gui.MainMenu;
+import dev.elysia.client.gui.CustomMainMenu;
 import net.minecraft.client.gui.achievement.GuiAchievements;
 import net.minecraft.client.gui.achievement.GuiStats;
 import net.minecraft.client.multiplayer.WorldClient;
@@ -60,16 +60,16 @@ public class GuiIngameMenu extends GuiScreen
 
                 if (flag)
                 {
-                    this.mc.displayGuiScreen(new MainMenu());
+                    this.mc.displayGuiScreen(new CustomMainMenu());
                 }
                 else if (flag1)
                 {
                     RealmsBridge realmsbridge = new RealmsBridge();
-                    realmsbridge.switchToRealms(new MainMenu());
+                    realmsbridge.switchToRealms(new CustomMainMenu());
                 }
                 else
                 {
-                    this.mc.displayGuiScreen(new dev.elysia.client.gui.ModernMultiplayer(new MainMenu()));
+                    this.mc.displayGuiScreen(new dev.elysia.client.gui.ModernMultiplayer(new CustomMainMenu()));
                 }
 
             case 2:

@@ -1,7 +1,7 @@
 package dev.elysia.client.module.impl.render;
 
-import cc.polyfrost.oneconfig.renderer.font.Font;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.font.Font;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.events.Render2DEvent;
 import dev.elysia.client.module.Category;
@@ -41,22 +41,22 @@ public class HealthBar extends Module {
     public final Switch smooth = new Switch("Smooth Animation", true);
 
     // 颜色（ARGB）
-    public final cc.polyfrost.oneconfig.config.options.impl.Color healthColor =
-            new cc.polyfrost.oneconfig.config.options.impl.Color(
+    public final dev.elysia.client.config.option.ColorOption healthColor =
+            new dev.elysia.client.config.option.ColorOption(
                     "Health Color", true,
-                    new cc.polyfrost.oneconfig.config.core.OneColor(255, 70, 90, 255));
-    public final cc.polyfrost.oneconfig.config.options.impl.Color healthColor2 =
-            new cc.polyfrost.oneconfig.config.options.impl.Color(
+                    new dev.elysia.client.config.OneColor(255, 70, 90, 255));
+    public final dev.elysia.client.config.option.ColorOption healthColor2 =
+            new dev.elysia.client.config.option.ColorOption(
                     "Health Color 2", true,
-                    new cc.polyfrost.oneconfig.config.core.OneColor(255, 140, 120, 255));
-    public final cc.polyfrost.oneconfig.config.options.impl.Color foodColor =
-            new cc.polyfrost.oneconfig.config.options.impl.Color(
+                    new dev.elysia.client.config.OneColor(255, 140, 120, 255));
+    public final dev.elysia.client.config.option.ColorOption foodColor =
+            new dev.elysia.client.config.option.ColorOption(
                     "Food Color", true,
-                    new cc.polyfrost.oneconfig.config.core.OneColor(255, 193, 60, 255));
-    public final cc.polyfrost.oneconfig.config.options.impl.Color foodColor2 =
-            new cc.polyfrost.oneconfig.config.options.impl.Color(
+                    new dev.elysia.client.config.OneColor(255, 193, 60, 255));
+    public final dev.elysia.client.config.option.ColorOption foodColor2 =
+            new dev.elysia.client.config.option.ColorOption(
                     "Food Color 2", true,
-                    new cc.polyfrost.oneconfig.config.core.OneColor(255, 140, 40, 255));
+                    new dev.elysia.client.config.OneColor(255, 140, 40, 255));
 
     private static final int SLOT_BG = 0x99000000;      // 槽底：60% 黑
     private static final int ABSORB_COLOR = 0xFFFFD54F; // 吸收：金

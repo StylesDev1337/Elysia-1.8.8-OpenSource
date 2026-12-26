@@ -1,5 +1,5 @@
 package dev.elysia.client.module.impl.render;
-import cc.polyfrost.oneconfig.config.options.impl.Dropdown;
+import dev.elysia.client.module.setting.Dropdown;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.events.RenderWorldLastEvent;
 import dev.elysia.client.event.events.TickEvent;

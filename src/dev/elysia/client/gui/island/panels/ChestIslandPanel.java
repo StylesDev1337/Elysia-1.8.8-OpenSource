@@ -3,6 +3,7 @@ package dev.elysia.client.gui.island.panels;
 import dev.elysia.client.gui.island.DynamicIslandPainter;
 import dev.elysia.client.gui.island.DynamicIslandState;
 import dev.elysia.client.nvg.NanoVGQueue;
+import dev.elysia.client.nvg.render.BlurRenderer;
 import dev.elysia.client.nvg.render.RenderUtil;
 import dev.elysia.client.util.render.ItemUtil;
 import net.minecraft.client.Minecraft;
@@ -128,8 +129,8 @@ public final class ChestIslandPanel {
     //  无灵动岛时的独立面板（白色半透明底 + 顶部白色进度条）
     // ============================================================
 
-    /** 独立面板底色：白色半透明。 */
-    private static final int STANDALONE_BG = 0xB8FFFFFF;
+    /** 独立面板底色：黑10%。 */
+    private static final int STANDALONE_BG = 0x1A000000;
     /** 顶部进度条轨道（暗色半透明）与填充（纯白）。 */
     private static final int STANDALONE_BAR_TRACK = 0x4D000000;
     private static final int STANDALONE_BAR_FILL = 0xFFFFFFFF;
@@ -196,7 +197,10 @@ public final class ChestIslandPanel {
         float x = clampf(centerX - panelW / 2f, 4f, Math.max(4f, viewportWidth - panelW - 4f));
         float y = clampf(top, 14f, Math.max(14f, viewportHeight - panelH - 4f));
 
-        // 阴影 + 白色半透明底
+        // 阴影
+        if (BlurRenderer.isAvailable()) {
+            NanoVGQueue.gl(() -> BlurRenderer.render(x, y, panelW, panelH, radius));
+        }
         RenderUtil.drawDropShadow(x, y, panelW, panelH, 2f, 1.5f, radius, 0x40000000);
         RenderUtil.drawRoundedRect(x, y, panelW, panelH, radius, STANDALONE_BG);
 

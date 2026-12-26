@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
 
-import dev.elysia.client.gui.MainMenu;
+import dev.elysia.client.gui.CustomMainMenu;
 import dev.elysia.client.module.impl.render.Camera;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockBed;
@@ -20,7 +20,6 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.gui.GuiDownloadTerrain;
-import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.MapItemRenderer;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.multiplayer.WorldClient;
@@ -1297,6 +1296,8 @@ public class EntityRenderer implements IResourceManagerReloadListener
     public void func_181560_a(float p_181560_1_, long p_181560_2_)
     {
         this.frameInit();
+        // 每帧只做一次全屏模糊快照；放在帧首以覆盖直接调用与队列调用
+        dev.elysia.client.nvg.render.BlurRenderer.beginFrame();
         boolean flag = Display.isActive();
 
         if (!flag && this.mc.gameSettings.pauseOnLostFocus && (!this.mc.gameSettings.touchscreen || !Mouse.isButtonDown(1)))
@@ -2776,9 +2777,9 @@ public class EntityRenderer implements IResourceManagerReloadListener
             }
         }
 
-        if (this.mc.currentScreen instanceof MainMenu)
+        if (this.mc.currentScreen instanceof CustomMainMenu)
         {
-            this.updateMainMenu((MainMenu)this.mc.currentScreen);
+            this.updateMainMenu((CustomMainMenu)this.mc.currentScreen);
         }
 
         if (this.updatedWorld != world)
@@ -2817,7 +2818,7 @@ public class EntityRenderer implements IResourceManagerReloadListener
         }
     }
 
-    private void updateMainMenu(MainMenu p_updateMainMenu_1_)
+    private void updateMainMenu(CustomMainMenu p_updateMainMenu_1_)
     {
         try
         {
@@ -2842,7 +2843,7 @@ public class EntityRenderer implements IResourceManagerReloadListener
                 return;
             }
 
-            Field[] afield = MainMenu.class.getDeclaredFields();
+            Field[] afield = CustomMainMenu.class.getDeclaredFields();
 
             for (int k = 0; k < afield.length; ++k)
             {

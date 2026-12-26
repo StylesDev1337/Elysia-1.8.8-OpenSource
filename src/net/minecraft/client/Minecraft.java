@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import javax.imageio.ImageIO;
 
-import dev.elysia.client.gui.MainMenu;
+import dev.elysia.client.gui.CustomMainMenu;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.block.Block;
@@ -50,7 +50,6 @@ import net.minecraft.client.gui.GuiControls;
 import net.minecraft.client.gui.GuiGameOver;
 import net.minecraft.client.gui.GuiIngame;
 import net.minecraft.client.gui.GuiIngameMenu;
-import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.GuiMemoryErrorScreen;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiSleepMP;
@@ -569,11 +568,11 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
         if (this.serverName != null)
         {
-            this.displayGuiScreen(new GuiConnecting(new MainMenu(), this, this.serverName, this.serverPort));
+            this.displayGuiScreen(new GuiConnecting(new CustomMainMenu(), this, this.serverName, this.serverPort));
         }
         else
         {
-            this.displayGuiScreen(new MainMenu());
+            this.displayGuiScreen(new CustomMainMenu());
         }
 
         this.renderEngine.deleteTexture(this.mojangLogo);
@@ -596,18 +595,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         }
 
         dev.elysia.client.ElysiaClient.INSTANCE.init();
-
-        // === OneConfig: initialize the config system (modules registered in ElysiaClient.init()) ===
-        try
-        {
-            cc.polyfrost.oneconfig.internal.OneConfig.INSTANCE.init();
-            cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.InitializationEvent());
-            cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.StartEvent());
-        }
-        catch (Throwable throwable)
-        {
-            logger.error("Failed to initialize OneConfig", throwable);
-        }
 
         this.renderGlobal.makeEntityOutlineShader();
     }
@@ -637,7 +624,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
     private void createDisplay() throws LWJGLException
     {
         Display.setResizable(true);
-        Display.setTitle("Elysia Client - I love all of the client users...");
+        Display.setTitle("Elysia Client - Initializing");
 
         try
         {
@@ -987,14 +974,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         dev.elysia.client.event.events.ScreenEvent screenEvent = new dev.elysia.client.event.events.ScreenEvent(guiScreenIn);
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(screenEvent);
 
-        // === OneConfig: screen open event ===
-        cc.polyfrost.oneconfig.events.event.ScreenOpenEvent ocScreenOpenEvent = new cc.polyfrost.oneconfig.events.event.ScreenOpenEvent(guiScreenIn);
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(ocScreenOpenEvent);
-        if (ocScreenOpenEvent.isCancelled)
-        {
-            return;
-        }
-
         if (screenEvent.isCancelled())
         {
             // 静默容器（ChestStealer Silent 等）：GUI 不显示，但仍需跑 initGui ——
@@ -1015,14 +994,14 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
         if (guiScreenIn == null && this.theWorld == null)
         {
-            guiScreenIn = new MainMenu();
+            guiScreenIn = new CustomMainMenu();
         }
         else if (guiScreenIn == null && this.thePlayer.getHealth() <= 0.0F)
         {
             guiScreenIn = new GuiGameOver();
         }
 
-        if (guiScreenIn instanceof MainMenu)
+        if (guiScreenIn instanceof CustomMainMenu)
         {
             this.gameSettings.showDebugInfo = false;
             this.ingameGUI.getChatGUI().clearChatMessages();
@@ -1151,9 +1130,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         this.mcProfiler.endSection();
         this.mcProfiler.startSection("render");
         GlStateManager.pushMatrix();
-        GlStateManager.clear(16640);        // === OneConfig: render + framebuffer events (START) ===
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.FramebufferRenderEvent(cc.polyfrost.oneconfig.events.event.Stage.START));
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.RenderEvent(cc.polyfrost.oneconfig.events.event.Stage.START, this.timer.renderPartialTicks));
+        GlStateManager.clear(16640);
 
         this.framebufferMc.bindFramebuffer(true);
         this.mcProfiler.startSection("display");
@@ -1173,9 +1150,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
             this.mcProfiler.endSection();
         }
 
-        // === OneConfig: render + framebuffer events (END) ===
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.RenderEvent(cc.polyfrost.oneconfig.events.event.Stage.END, this.timer.renderPartialTicks));
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.FramebufferRenderEvent(cc.polyfrost.oneconfig.events.event.Stage.END));
 
         this.mcProfiler.endSection();
 
@@ -1473,18 +1447,7 @@ public class Minecraft implements IThreadListener, IPlayerUsage
      */
     public void shutdown()
     {
-        dev.elysia.client.ElysiaClient.INSTANCE.shutdown();        // === OneConfig: save configs on shutdown ===
-        try
-        {
-            cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.PreShutdownEvent());
-            cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.ShutdownEvent());
-        }
-        catch (Throwable throwable)
-        {
-            logger.error("Failed to save OneConfig configs", throwable);
-        }
-
-        this.running = false;
+        dev.elysia.client.ElysiaClient.INSTANCE.shutdown();        this.running = false;
     }
 
     /**
@@ -1781,8 +1744,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
     {
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.InputTickEvent());
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.ClientTickEvent());
-        // === OneConfig: tick event ===
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.TickEvent(cc.polyfrost.oneconfig.events.event.Stage.START));
         dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.TickEvent());
         if (this.rightClickDelayTimer > 0)
         {
@@ -1881,9 +1842,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
             while (Mouse.next())
             {
-                // === OneConfig: mouse events ===
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.RawMouseEvent(Mouse.getEventButton(), Mouse.getEventButtonState() ? 1 : 0));
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.MouseInputEvent(Mouse.getEventButton()));
                 dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.MouseEvent(Mouse.getEventButton(), Mouse.getEventButtonState() ? 1 : 0));
                 int i = Mouse.getEventButton();
                 KeyBinding.setKeyBindState(i - 100, Mouse.getEventButtonState());
@@ -1951,9 +1909,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
 
             while (Keyboard.next())
             {
-                // === OneConfig: key events ===
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.RawKeyEvent(Keyboard.getEventKey(), Keyboard.getEventKeyState() ? (Keyboard.isRepeatEvent() ? 2 : 1) : 0));
-                cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.KeyInputEvent());
                 dev.elysia.client.ElysiaClient.INSTANCE.getEventManager().post(new dev.elysia.client.event.events.KeyEvent(Keyboard.getEventKey(), Keyboard.getEventKeyState()));
                 int k = Keyboard.getEventKey() == 0 ? Keyboard.getEventCharacter() + 256 : Keyboard.getEventKey();
                 KeyBinding.setKeyBindState(k, Keyboard.getEventKeyState());
@@ -2479,8 +2434,6 @@ public class Minecraft implements IThreadListener, IPlayerUsage
         System.gc();
         this.systemTime = 0L;
 
-        // === OneConfig: world load event ===
-        cc.polyfrost.oneconfig.events.EventManager.INSTANCE.post(new cc.polyfrost.oneconfig.events.event.WorldLoadEvent());
     }
 
     public void setDimensionAndSpawnPlayer(int dimension)

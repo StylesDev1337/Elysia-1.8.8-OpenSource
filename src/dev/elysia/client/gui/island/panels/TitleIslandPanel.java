@@ -1,14 +1,14 @@
 
 package dev.elysia.client.gui.island.panels;
 
-import cc.polyfrost.oneconfig.libs.universal.UResolution;
+import dev.elysia.client.util.client.Resolution;
 import dev.elysia.client.event.Event;
 import dev.elysia.client.event.PacketType;
 import dev.elysia.client.event.events.PacketEvent;
 import dev.elysia.client.gui.island.DynamicIslandPainter;
 import dev.elysia.client.gui.island.DynamicIslandState;
-import cc.polyfrost.oneconfig.renderer.font.Font;
-import cc.polyfrost.oneconfig.renderer.font.Fonts;
+import dev.elysia.client.nvg.font.Font;
+import dev.elysia.client.nvg.font.Fonts;
 import dev.elysia.client.nvg.render.RenderUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.play.server.S45PacketTitle;
@@ -60,11 +60,11 @@ public final class TitleIslandPanel {
 
     static {
         applyTheme();
-        cc.polyfrost.oneconfig.internal.assets.Theme.addListener(TitleIslandPanel::applyTheme);
+        dev.elysia.client.nvg.assets.Theme.addListener(TitleIslandPanel::applyTheme);
     }
 
     static void applyTheme() {
-        boolean bright = cc.polyfrost.oneconfig.internal.assets.Theme.isBright();
+        boolean bright = dev.elysia.client.nvg.assets.Theme.isBright();
         COL_TITLE = bright ? 0xFF141618 : 0xFFFFFFFF;
         COL_SUB = bright ? 0xFF4A5060 : 0xFFB0B8C8;
     }
